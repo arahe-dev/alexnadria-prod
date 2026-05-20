@@ -1,0 +1,48 @@
+from __future__ import annotations
+
+import os
+from typing import Any
+
+from .http import request_json
+
+
+def chat_with_micro(integration: dict | None, messages: list[dict[str, str]]) -> str:
+    if not integration:
+        return deterministic_reply(messages)
+    spec = integration.get("process_spec") or integration.get("process_spec_json") or {}
+    base_url = spec.get("base_url", "local://deterministic")
+    if base_url.startswith("local://"):
+        return deterministic_reply(messages)
+    chat_path = spec.get("chat_path", "/v1/chat/completions")
+    model = spec.get("model", "default")
+    api_key = os.environ.get(spec.get("api_key_env", "ALEXANDRIA_MICRO_API_KEY"), "")
+    headers = {}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    response = request_json(
+        "POST",
+        f"{base_url.rstrip('/')}{chat_path}",
+        {"model": model, "messages": messages, "stream": False},
+        headers=headers,
+        timeout=30,
+    )
+    try:
+        return response["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise RuntimeError(f"OpenAI-compatible provider returned an unexpected response: {response}") from exc
+
+
+def deterministic_reply(messages: list[dict[str, str]]) -> str:
+    last = ""
+    for message in reversed(messages):
+        if message.get("role") == "user":
+            last = message.get("content", "")
+            break
+    lower = last.lower()
+    if "what should we build first" in lower:
+        return "I would build the daemon spine first, then compile a briefing and prove handoff scheduling with local-command."
+    if "brief" in lower or "daemon spine" in lower:
+        return "I can compile a briefing for the daemon spine."
+    if "status" in lower:
+        return "The local harness can report daemon, storage, and Alexandria core health."
+    return "I can help turn this into a briefing, handoff, or local specialist run."

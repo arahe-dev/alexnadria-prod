@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Alexandria Mock Frontend</title>
+  <link rel="icon" href="assets/alexandria/svg/alexandria-favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="mock-stage">
+    <div class="app-window">
+      <aside class="sidebar">
+        <button class="brand" type="button" data-page="chat" aria-label="Alexandria home">
+          <img class="brand-icon" src="assets/alexandria/svg/alexandria-favicon.svg" alt="">
+          <img class="brand-wordmark" src="assets/alexandria/svg/alexandria-wordmark-primary.svg" alt="Alexandria">
+        </button>
+        <nav class="nav-list" id="navList" aria-label="Primary"></nav>
+        <div class="sidebar-bottom">
+          <button class="side-action" type="button" data-toast="New workspace opened"><span>+</span><span>New workspace</span></button>
+          <button class="side-action" type="button" data-toast="Workspace selected"><span>@</span><span>@SignalMVP</span><span class="chev">&gt;</span></button>
+          <button class="side-action" type="button" data-toast="Settings opened"><span>*</span><span>Settings</span></button>
+          <button class="side-action" type="button" data-toast="Help opened"><span>?</span><span>Help</span></button>
+          <div class="online"><span></span>Local memory online</div>
+        </div>
+      </aside>
+      <main class="main">
+        <div class="top-icons">
+          <button type="button" aria-label="Notifications">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/>
+              <path d="M10 21h4"/>
+            </svg>
+          </button>
+          <button type="button" aria-label="Account">A</button>
+        </div>
+        <section id="pageHost" class="page-host" aria-live="polite"></section>
+      </main>
+    </div>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,155 @@
+{
+  "service_version": "d_acca.dogfood_hooks.v0.1",
+  "route_id": "route_1778623123659_a8627d8897",
+  "strategy": "helper-lazy",
+  "decision": "context_packet_ready",
+  "confidence": 0.9,
+  "selected_ids": [
+    "alexandria_isolated_data_root_smoke_725de055412c",
+    "current_chatgpt_conversation_145918b95ae5"
+  ],
+  "latency_ms": 7.32,
+  "packet": {
+    "packet_version": "d_acca.dogfood_context_packet.v0.1",
+    "role": "frontier_model_context_packet",
+    "query": "Alexandria Chat review packet product thesis architecture pipeline briefing governance dashboard eval moat",
+    "route_id": "route_1778623123659_a8627d8897",
+    "strategy": "helper-lazy",
+    "answerability": "answerable_with_context",
+    "instruction": "Use only admitted evidence below. If evidence is empty, answer without project memory.",
+    "evidence": [
+      {
+        "id": "alexandria_isolated_data_root_smoke_725de055412c",
+        "source_family": "workflow_trace",
+        "authority": "high",
+        "staleness": "current",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok",
+        "text_policy": "verbatim_excerpt",
+        "tags": [
+          "alexandria",
+          "mcp",
+          "data-root",
+          "alexandria_import",
+          "agent:codex-smoke",
+          "workflow_trace",
+          "conversation"
+        ],
+        "provenance": {
+          "artifact_path": "out/d_acca_dogfood/imports/import_04ead580963a.jsonl",
+          "generator": "alexandria_mcp_server",
+          "record_index": 0,
+          "source_agent": "codex-smoke",
+          "source_conversation_title": "Alexandria isolated data root smoke",
+          "source_hash": "725de055412c"
+        },
+        "conflicts_with": [],
+        "text": "Alexandria isolated setup stores imported MCP memories under C:\\ivy-data\\alexandria rather than the older dashboard hook root."
+      },
+      {
+        "id": "current_chatgpt_conversation_145918b95ae5",
+        "source_family": "workflow_trace",
+        "authority": "medium",
+        "staleness": "current",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok",
+        "text_policy": "verbatim_excerpt",
+        "tags": [
+          "alexandria",
+          "memory",
+          "workflow",
+          "alexandria_import",
+          "agent:chatgpt",
+          "workflow_trace",
+          "conversation"
+        ],
+        "provenance": {
+          "artifact_path": "out/d_acca_dogfood/imports/import_1e08c37ad78e.jsonl",
+          "generator": "alexandria_mcp_server",
+          "record_index": 0,
+          "source_agent": "chatgpt",
+          "source_conversation_title": "Current ChatGPT conversation",
+          "source_hash": "145918b95ae5"
+        },
+        "conflicts_with": [],
+        "text": "Uses Alexandria for long-term memory import: The user explicitly asked ChatGPT to use Alexandria and call alexandria_import_memories to save useful long-term memories from the current chat.  Why this matters: Useful for future sessions where the user wants persistent memory management through Alexandria."
+      }
+    ],
+    "context_budget": {
+      "max_evidence_items": 8,
+      "selected_evidence_items": 2,
+      "frontier_packet_tokens": 58
+    },
+    "constraints": [
+      "Do not use stale, decoy, private, or rejected evidence.",
+      "Cite admitted evidence ids when using memory."
+    ]
+  },
+  "route_summary": {
+    "route_id": "route_1778623123659_a8627d8897",
+    "proof_version": "d_acca.dogfood_route_proof.v0.1",
+    "decision": "context_packet_ready",
+    "selected_ids": [
+      "alexandria_isolated_data_root_smoke_725de055412c",
+      "current_chatgpt_conversation_145918b95ae5"
+    ],
+    "latency_ms": 7.32
+  },
+  "artifact_errors": [],
+  "route_proof": {
+    "proof_version": "d_acca.dogfood_route_proof.v0.1",
+    "route_id": "route_1778623123659_a8627d8897",
+    "strategy": "helper-lazy",
+    "query": "Alexandria Chat review packet product thesis architecture pipeline briefing governance dashboard eval moat",
+    "decision": "context_packet_ready",
+    "selected_ids": [
+      "alexandria_isolated_data_root_smoke_725de055412c",
+      "current_chatgpt_conversation_145918b95ae5"
+    ],
+    "advice": {
+      "strategy": "helper-lazy",
+      "queries": [
+        "Alexandria isolated setup stores imported MCP memories under C:\\ivy-data\\alexandria rather than the older dashboard hook root.",
+        "ACCA Uses Alexandria for long-term memory import: The user explicitly asked ChatGPT to use Alexandria and call alexandria_import_memories to save useful long-term memories from the current chat.\n\nWhy this matters: Useful for"
+      ],
+      "entity_terms": [],
+      "negative_constraints": [
+        "Reject stale, decoy, private, or unsupported evidence."
+      ],
+      "side_tracks": [
+        "helper_scores=alexandria_isolated_data_root_smoke_725de055412c:9.750, current_chatgpt_conversation_145918b95ae5:9.300",
+        "Alias/profile helper drafted deterministic query candidates; final D-ACCA routes verify them."
+      ],
+      "latency_ms": 3.569
+    },
+    "routes": [
+      {
+        "query": "Alexandria isolated setup stores imported MCP memories under C:\\ivy-data\\alexandria rather than the older dashboard hook root.",
+        "decision": "context_packet_ready",
+        "selected_ids": [
+          "alexandria_isolated_data_root_smoke_725de055412c"
+        ],
+        "confidence": 0.99,
+        "latency_ms": 1.65
+      },
+      {
+        "query": "ACCA Uses Alexandria for long-term memory import: The user explicitly asked ChatGPT to use Alexandria and call alexandria_import_memories to save useful long-term memories from the current chat.\n\nWhy this matters: Useful for",
+        "decision": "context_packet_ready",
+        "selected_ids": [
+          "current_chatgpt_conversation_145918b95ae5"
+        ],
+        "confidence": 0.99,
+        "latency_ms": 2.101
+      }
+    ],
+    "intent_guard_rejections": [],
+    "latency_ms": 7.32,
+    "created_at": "2026-05-12T21:58:43Z"
+  }
+}

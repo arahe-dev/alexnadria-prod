@@ -1,0 +1,119 @@
+{
+  "service_version": "d_acca.dogfood_hooks.v0.1",
+  "route_id": "route_1778649784911_be4a814362",
+  "strategy": "d-acca",
+  "decision": "searched_no_authoritative_evidence",
+  "confidence": 0.72,
+  "selected_ids": [],
+  "latency_ms": 2.318,
+  "packet": {
+    "packet_version": "acca.frontier_context_packet.v0.1",
+    "role": "frontier_model_context_packet",
+    "instruction": "Use only authoritative selected evidence for factual claims. Treat decoy/stale packets as contrastive evidence unless explicitly asked to identify a false claim. If selected evidence does not answer the query, abstain.",
+    "query": "Read up on the Alexandria project and provide implementation guidance for new ideas shown in five uploaded notebook photos. The ideas include project grouping, a neuron system/neuron map, auto-classifying content into neurons, drag-and-drop/web-scraped content parsed as neurons, special neurons for GitHub PR/issue/action analysis, AI agent pause/resume links from neuron maps, AI chat backup/resume, and a backend/basic mockup for neuron map visualization.",
+    "answerability": "abstain_no_authoritative_evidence",
+    "evidence": [],
+    "exposure_summary": {
+      "selected_exposure_policies": {},
+      "selected_taint_labels": {},
+      "forbidden_selected": 0,
+      "masked_selected": 0
+    },
+    "context_budget": {
+      "max_evidence_items": 1,
+      "selected_evidence_items": 0,
+      "frontier_packet_tokens": 0,
+      "tokens_avoided": 5130,
+      "overflow_policy": "highest_utility_with_conflict_counterpart"
+    },
+    "constraints": [
+      "selected evidence is admissible context, not final prose",
+      "rejected stale or decoy evidence must not be used as authority",
+      "abstain when selected evidence is empty"
+    ],
+    "rejected_evidence_summary": [],
+    "route_trace": [
+      {
+        "expert": "MoME.semantic_memory+MoCE.context_gate",
+        "decision": "abstain_after_search",
+        "top_score": 0
+      }
+    ],
+    "case_id": "route_1778649784911_be4a814362"
+  },
+  "route_summary": {
+    "route_id": "route_1778649784911_be4a814362",
+    "proof_version": "acca.route_proof.v0.1",
+    "decision": "searched_no_authoritative_evidence",
+    "selected_ids": [],
+    "latency_ms": 2.318
+  },
+  "artifact_errors": [],
+  "route_proof": {
+    "proof_version": "acca.route_proof.v0.1",
+    "query": "Read up on the Alexandria project and provide implementation guidance for new ideas shown in five uploaded notebook photos. The ideas include project grouping, a neuron system/neuron map, auto-classifying content into neurons, drag-and-drop/web-scraped content parsed as neurons, special neurons for GitHub PR/issue/action analysis, AI agent pause/resume links from neuron maps, AI chat backup/resume, and a backend/basic mockup for neuron map visualization.",
+    "decision": "searched_no_authoritative_evidence",
+    "answerability": "abstain_no_authoritative_evidence",
+    "router_scores": {
+      "no_context": 0.05,
+      "exact_anchor_memory": 0.45,
+      "sparse_lexical_memory": 0.55,
+      "source_family_memory": 0.35,
+      "conflict_graph_memory": 0.0,
+      "safety_policy_memory": 0.0,
+      "runbook_memory": 0.0,
+      "benchmark_memory": 0.0,
+      "source_code_memory": 0.78,
+      "workflow_trace_memory": 0.0,
+      "debug_failure_memory": 0.0,
+      "distractor_memory": 0.0
+    },
+    "router_margin": 0.23,
+    "routing_confidence": "medium",
+    "activated_experts": [
+      "source_code_memory",
+      "sparse_lexical_memory"
+    ],
+    "shared_experts": [
+      "authority_gate",
+      "freshness_gate",
+      "safety_gate",
+      "provenance_gate",
+      "answerability_gate",
+      "packet_budget_gate"
+    ],
+    "disabled_experts": [],
+    "expert_claims": [
+      {
+        "expert": "MoME.source_code_expert",
+        "claim_strength": 0.78,
+        "trigger": "query matched source_code terms"
+      }
+    ],
+    "expert_outputs": [
+      {
+        "expert": "sparse_lexical_memory",
+        "candidates": []
+      }
+    ],
+    "selected_evidence": [],
+    "rejected_evidence": [],
+    "overflowed_evidence": [],
+    "conflict_pairs": [],
+    "authority_chain": [],
+    "exposure_summary": {
+      "selected_exposure_policies": {},
+      "selected_taint_labels": {},
+      "forbidden_selected": 0,
+      "masked_selected": 0
+    },
+    "context_depth": 2,
+    "max_evidence_items": 1,
+    "overflow_policy": "highest_utility_with_conflict_counterpart",
+    "frontier_packet_tokens": 0,
+    "tokens_avoided": 5130,
+    "latency_ms": 2.318,
+    "local_model_used": false,
+    "case_id": "route_1778649784911_be4a814362"
+  }
+}

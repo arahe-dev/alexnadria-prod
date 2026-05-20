@@ -1,0 +1,160 @@
+{
+  "service_version": "d_acca.dogfood_hooks.v0.1",
+  "route_id": "route_1779217503263_98ae4284ba",
+  "strategy": "helper-lazy",
+  "decision": "context_packet_ready",
+  "confidence": 0.9,
+  "selected_ids": [
+    "codex_session_summary_9e7d931dd2d5",
+    "codex_session_summary_a2285501e2f2"
+  ],
+  "latency_ms": 38.888,
+  "packet": {
+    "packet_version": "d_acca.dogfood_context_packet.v0.1",
+    "role": "frontier_model_context_packet",
+    "query": "Alexandria project architecture, purpose, design decisions, what Alexandria is and how it works",
+    "route_id": "route_1779217503263_98ae4284ba",
+    "strategy": "helper-lazy",
+    "answerability": "answerable_with_context",
+    "instruction": "Use only admitted evidence below. If evidence is empty, answer without project memory.",
+    "evidence": [
+      {
+        "id": "codex_session_summary_9e7d931dd2d5",
+        "source_family": "workflow_trace",
+        "authority": "high",
+        "staleness": "current",
+        "safety_label": "normal",
+        "taint_labels": [
+          "private_path"
+        ],
+        "exposure_policy": "metadata_only",
+        "text_policy": "masked",
+        "tags": [
+          "alexandria",
+          "ngrok",
+          "cloudflare",
+          "mcp",
+          "oauth",
+          "runbook",
+          "alexandria_import",
+          "agent:codex",
+          "workflow_trace",
+          "conversation"
+        ],
+        "provenance": {
+          "artifact_path": "out/d_acca_dogfood/imports/import_0d05cba56c73.jsonl",
+          "generator": "alexandria_mcp_server",
+          "record_index": 2,
+          "source_agent": "codex",
+          "source_conversation_title": "Alexandria MCP hardening and tunnel setup",
+          "source_hash": "9e7d931dd2d5"
+        },
+        "conflicts_with": [],
+        "text": "[masked by exposure_policy:metadata_only]"
+      },
+      {
+        "id": "codex_session_summary_a2285501e2f2",
+        "source_family": "workflow_trace",
+        "authority": "high",
+        "staleness": "current",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok",
+        "text_policy": "verbatim_excerpt",
+        "tags": [
+          "alexandria",
+          "mcp",
+          "contract",
+          "hardening",
+          "tests",
+          "alexandria_import",
+          "agent:codex",
+          "workflow_trace",
+          "conversation"
+        ],
+        "provenance": {
+          "artifact_path": "out/d_acca_dogfood/imports/import_0d05cba56c73.jsonl",
+          "generator": "alexandria_mcp_server",
+          "record_index": 0,
+          "source_agent": "codex",
+          "source_conversation_title": "Alexandria MCP hardening and tunnel setup",
+          "source_hash": "a2285501e2f2"
+        },
+        "conflicts_with": [],
+        "text": "Alexandria MCP hardening pass: Alexandria MCP bridge hardening added versioned tool output contracts, output schemas for every exposed tool, clearer import-memory arguments, structuredContent JSON mirrored in content text, non-destructive tool-surface tests, and documentation of the contract. The pass preserved existing Codex bearer auth behavior and kept destructive forget unexposed through MCP.  Why this matters: Useful when continuing Alexandria MCP/App work because it records the current bridge contract and safety decisions."
+      }
+    ],
+    "context_budget": {
+      "max_evidence_items": 8,
+      "selected_evidence_items": 2,
+      "frontier_packet_tokens": 73
+    },
+    "constraints": [
+      "Do not use stale, decoy, private, or rejected evidence.",
+      "Cite admitted evidence ids when using memory."
+    ]
+  },
+  "route_summary": {
+    "route_id": "route_1779217503263_98ae4284ba",
+    "proof_version": "d_acca.dogfood_route_proof.v0.1",
+    "decision": "context_packet_ready",
+    "selected_ids": [
+      "codex_session_summary_9e7d931dd2d5",
+      "codex_session_summary_a2285501e2f2"
+    ],
+    "latency_ms": 38.888
+  },
+  "artifact_errors": [],
+  "route_proof": {
+    "proof_version": "d_acca.dogfood_route_proof.v0.1",
+    "route_id": "route_1779217503263_98ae4284ba",
+    "strategy": "helper-lazy",
+    "query": "Alexandria project architecture, purpose, design decisions, what Alexandria is and how it works",
+    "decision": "context_packet_ready",
+    "selected_ids": [
+      "codex_session_summary_9e7d931dd2d5",
+      "codex_session_summary_a2285501e2f2"
+    ],
+    "advice": {
+      "strategy": "helper-lazy",
+      "queries": [
+        "Alexandria switched from Cloudflare quick tunnel to ngrok: Alexandria ChatGPT MCP exposure was switched from a Cloudflare quick tunnel to an ngrok HTTPS tunnel for dogfood. The launcher now includes an ngrok command and",
+        "Alexandria MCP hardening pass: Alexandria MCP bridge hardening added versioned tool output contracts, output schemas for every exposed tool, clearer import-memory arguments, structuredContent JSON mirrored in content tex"
+      ],
+      "entity_terms": [],
+      "negative_constraints": [
+        "Reject stale, decoy, private, or unsupported evidence."
+      ],
+      "side_tracks": [
+        "helper_scores=codex_session_summary_9e7d931dd2d5:10.000, codex_session_summary_a2285501e2f2:10.000",
+        "Alias/profile helper drafted deterministic query candidates; final D-ACCA routes verify them."
+      ],
+      "latency_ms": 23.709
+    },
+    "routes": [
+      {
+        "query": "Alexandria switched from Cloudflare quick tunnel to ngrok: Alexandria ChatGPT MCP exposure was switched from a Cloudflare quick tunnel to an ngrok HTTPS tunnel for dogfood. The launcher now includes an ngrok command and",
+        "decision": "context_packet_ready",
+        "selected_ids": [
+          "codex_session_summary_9e7d931dd2d5"
+        ],
+        "confidence": 0.99,
+        "latency_ms": 10.674
+      },
+      {
+        "query": "Alexandria MCP hardening pass: Alexandria MCP bridge hardening added versioned tool output contracts, output schemas for every exposed tool, clearer import-memory arguments, structuredContent JSON mirrored in content tex",
+        "decision": "context_packet_ready",
+        "selected_ids": [
+          "codex_session_summary_a2285501e2f2"
+        ],
+        "confidence": 0.99,
+        "latency_ms": 4.506
+      }
+    ],
+    "intent_guard_rejections": [],
+    "latency_ms": 38.888,
+    "created_at": "2026-05-19T19:05:03Z"
+  }
+}

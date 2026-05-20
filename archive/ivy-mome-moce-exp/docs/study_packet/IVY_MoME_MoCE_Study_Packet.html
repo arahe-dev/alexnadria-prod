@@ -1,0 +1,1848 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IVY MoME/MoCE + ACCA Study Packet</title>
+  <style>
+    :root {
+      --bg: #f7f5ef;
+      --paper: #fffdf7;
+      --ink: #202124;
+      --muted: #5f6368;
+      --line: #d9d4c7;
+      --blue: #1f5f99;
+      --green: #2f6f4e;
+      --red: #9a3b3b;
+      --gold: #8a641f;
+      --code: #172033;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 16px/1.6 "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    main {
+      max-width: 1080px;
+      margin: 0 auto;
+      background: var(--paper);
+      padding: 56px 64px 80px;
+      box-shadow: 0 16px 60px rgba(0,0,0,.08);
+      min-height: 100vh;
+    }
+    h1 {
+      font-size: 46px;
+      line-height: 1.05;
+      margin: 0 0 16px;
+      color: #14223a;
+      letter-spacing: 0;
+    }
+    h2 {
+      font-size: 30px;
+      line-height: 1.18;
+      margin: 56px 0 18px;
+      padding-top: 20px;
+      border-top: 2px solid var(--line);
+      color: #17324f;
+      letter-spacing: 0;
+      break-after: avoid;
+    }
+    h3 {
+      font-size: 21px;
+      margin: 34px 0 12px;
+      color: #214566;
+      letter-spacing: 0;
+      break-after: avoid;
+    }
+    p { margin: 12px 0; }
+    blockquote {
+      margin: 18px 0;
+      padding: 14px 18px;
+      border-left: 5px solid var(--blue);
+      background: #edf4fb;
+      color: #16324d;
+    }
+    code {
+      font-family: "Cascadia Mono", Consolas, monospace;
+      font-size: .92em;
+      background: #ece8df;
+      padding: 2px 5px;
+      border-radius: 4px;
+    }
+    pre.code, pre.mermaid-code {
+      background: var(--code);
+      color: #eef4ff;
+      padding: 16px 18px;
+      border-radius: 8px;
+      overflow-x: auto;
+      line-height: 1.45;
+      border: 1px solid #0d1424;
+      break-inside: avoid;
+    }
+    pre.code code, pre.mermaid-code code {
+      background: transparent;
+      padding: 0;
+      color: inherit;
+    }
+    .mermaid {
+      background: #f8fbff;
+      border: 1px solid #d7e3f4;
+      border-radius: 8px;
+      margin: 20px 0;
+      padding: 16px;
+      overflow-x: auto;
+      text-align: center;
+      break-inside: avoid;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 18px 0 26px;
+      font-size: 14px;
+      break-inside: avoid;
+    }
+    th, td {
+      border: 1px solid var(--line);
+      padding: 8px 10px;
+      vertical-align: top;
+    }
+    th {
+      background: #e9edf2;
+      text-align: left;
+      color: #172033;
+    }
+    tr:nth-child(even) td { background: #fbf8ef; }
+    ul, ol { padding-left: 26px; }
+    li { margin: 4px 0; }
+    .cover {
+      margin: -56px -64px 48px;
+      padding: 72px 64px;
+      background: linear-gradient(135deg, #14223a, #245a6f);
+      color: white;
+    }
+    .cover h1 { color: white; max-width: 820px; }
+    .cover p { color: #d7e8f0; max-width: 760px; font-size: 19px; }
+    .legend {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin: 24px 0;
+      break-inside: avoid;
+    }
+    .legend div {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+      background: #fafafa;
+      font-size: 14px;
+    }
+    .legend strong { display: block; color: var(--blue); }
+    @media print {
+      body { background: white; }
+      main { box-shadow: none; max-width: none; padding: 34px 42px; }
+      .cover { margin: -34px -42px 32px; padding: 60px 42px; }
+      h2 { break-before: page; }
+      a { color: inherit; text-decoration: none; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <section class="cover">
+    <h1>IVY MoME/MoCE + ACCA Study Packet</h1>
+    <p>A deep learning packet for understanding the context-memory system built through CP102</p>
+    <p>Read this as a course packet: concepts, architecture, checkpoint history, algorithms, commands, and exercises.</p>
+  </section>
+  <div class="legend">
+    <div><strong>MoCE</strong>Context experts and gates</div>
+    <div><strong>MoME</strong>External memory experts</div>
+    <div><strong>ACCA</strong>Authority-constrained context assembly</div>
+    <div><strong>D-ACCA</strong>Fast deterministic hot path</div>
+  </div>
+<h1>IVY MoME/MoCE + ACCA Study Packet</h1>
+
+<p><strong>A deep learning packet for understanding the context-memory system built through CP102</strong></p>
+
+<p>Generated: 2026-05-12 10:46</p>
+
+<blockquote>Scope: CP0 through CP102 of <code>C:\ivy\MoME-MoCE-Exp</code>, <code>C:\ivy\plugins\ivy-context-memory</code>, and the IVY agent-side ACCA bridge in <code>C:\ivy\ivy_agent_demo</code>.</blockquote>
+
+<h2>Table Of Contents</h2>
+
+<ol>
+<li>How To Use This Packet</li>
+<li>The One-Sentence Idea</li>
+<li>Why This Is Not RAG</li>
+<li>Current Architecture</li>
+<li>Checkpoint Timeline Through CP102</li>
+<li>What Changed Since The Old Packet</li>
+<li>Current Results</li>
+<li>Read Path Deep Dive</li>
+<li>Write Path Deep Dive</li>
+<li>Agent Lifecycle Through CP102</li>
+<li>Plugin Surfaces</li>
+<li>Latency Model</li>
+<li>Generalization And Anti-Cheat Evidence</li>
+<li>Safety And Authority</li>
+<li>How To Reproduce The Main Claims</li>
+<li>How To Study The Code</li>
+<li>Failure Modes</li>
+<li>Next Build Work</li>
+<li>Reference Map</li>
+<li>Glossary</li>
+<li>Before You Read The Code</li>
+<li>Codebase Orientation</li>
+<li>Core Data Model</li>
+<li>Corpus Item Lifecycle</li>
+<li>Store Layout</li>
+<li>Tokenization And Search Text</li>
+<li>Router Pipeline</li>
+<li>Candidate Generation</li>
+<li>Scoring Algorithm</li>
+<li>Evidence Selection Algorithm</li>
+<li>Taint, Exposure, And Masking</li>
+<li>Route Proof Structure</li>
+<li>Frontier Packet Structure</li>
+<li>Plugin Query Path In Detail</li>
+<li>Build Store And Cache</li>
+<li>Prefilter Index Details</li>
+<li>Notes And The Write Barrier</li>
+<li>Session Ingest And Memory Deltas</li>
+<li>Agent Hooks</li>
+<li>HTTP And MCP Interfaces</li>
+<li>Freshness And Doctor Checks</li>
+<li>Evaluation Methodology</li>
+<li>Important Tests To Read</li>
+<li>Debugging A Bad Query</li>
+<li>How To Add A New Memory Capability</li>
+<li>Concepts You Should Know</li>
+<li>What You Personally Need To Learn Next</li>
+</ol>
+
+<h2>How To Use This Packet</h2>
+
+<p>Read this as the current course packet for IVY MoME/MoCE through CP102. The old CP0-CP20 packet taught the ACCA kernel. This version keeps that foundation but updates the center of gravity: the current system is an agent-facing context-memory sidecar.</p>
+
+<p>Recommended order:</p>
+
+<ol>
+<li>Read the one-sentence idea and the &quot;not RAG&quot; distinction.</li>
+<li>Study the CP102 architecture diagram.</li>
+<li>Read the checkpoint timeline once.</li>
+<li>Learn the read path, write path, and agent lifecycle.</li>
+<li>Run the quick commands.</li>
+<li>Use the reference map to open the source files and docs.</li>
+</ol>
+
+<p>Mental model:</p>
+
+<ul>
+<li>ACCA is the algorithm: Authority-Constrained Context Assembly.</li>
+<li>MoCE/MoME is the architecture: context experts route over memory experts.</li>
+<li><code>ivy-context-memory</code> is the current usable sidecar for Codex/OpenCode-style agents.</li>
+<li>The model never receives raw unlimited memory. It receives a compact, cited, advisory packet.</li>
+<li>CP9.1 Rust speed is historical. CP102 agent lifecycle is current.</li>
+</ul>
+
+<h2>The One-Sentence Idea</h2>
+
+<p>IVY MoME/MoCE is a local context-memory compiler for coding agents: it keeps large memory outside the model and compiles only a tiny admissible ACCA packet for the current task.</p>
+
+<p>That sentence has four important parts:</p>
+
+<ul>
+<li>local: the hot path can run on this Windows laptop without a remote model call.</li>
+<li>context-memory compiler: the output is a small packet and route proof, not raw retrieved chunks.</li>
+<li>coding agents: the target is Codex, OpenCode, and local agent loops that edit files and run tools.</li>
+<li>admissible: memory is filtered by authority, freshness, safety, conflict, source family, and budget.</li>
+</ul>
+
+<p>The strongest current framing:</p>
+
+<blockquote>ACCA is an auditable authority-constrained context compiler for agent memory.</blockquote>
+
+<h2>Why This Is Not RAG</h2>
+
+<p>Traditional RAG usually does this:</p>
+
+<ol>
+<li>chunk documents;</li>
+<li>retrieve top-k similar chunks;</li>
+<li>stuff them into a prompt;</li>
+<li>hope the model uses them correctly.</li>
+</ol>
+
+<p>The IVY system does something stricter:</p>
+
+<ol>
+<li>discover candidate evidence;</li>
+<li>classify whether context is needed at all;</li>
+<li>apply authority, freshness, safety, conflict, source-family, and exposure gates;</li>
+<li>compile a small model-facing packet;</li>
+<li>emit a route proof that explains selected and rejected evidence;</li>
+<li>abstain when local memory should not answer.</li>
+</ol>
+
+<p>The difference is not only better retrieval. The difference is context governance. The sidecar can say &quot;no local evidence should be used&quot; for live prices, unsupported product facts, missing sources, and unsafe/private records.</p>
+
+<h2>Current Architecture</h2>
+
+<div class="mermaid">flowchart LR
+  Sources[&quot;Repos / docs / notes / sessions&quot;] --&gt; Store[&quot;.ivy-context-memory store&quot;]
+  Store --&gt; Build[&quot;ACCA corpus + persisted indexes&quot;]
+  Task[&quot;Agent task&quot;] --&gt; Hook[&quot;before_task / before_edit hook&quot;]
+  Hook --&gt; Router[&quot;MoME/MoCE router&quot;]
+  Build --&gt; Router
+  Router --&gt; Packet[&quot;packet v2: compact advisory context&quot;]
+  Router --&gt; Proof[&quot;route proof: selected + rejected evidence&quot;]
+  Packet --&gt; Agent[&quot;Codex / OpenCode / local agent&quot;]
+  Agent --&gt; Work[&quot;edits / tool use / tests&quot;]
+  Work --&gt; After[&quot;after_test / after_task hook&quot;]
+  After --&gt; Barrier[&quot;write barrier&quot;]
+  Barrier --&gt; Store</div>
+
+<p>The sidecar has three major loops:</p>
+
+<ul>
+<li>Read loop: task -&gt; route -&gt; packet -&gt; agent.</li>
+<li>Write loop: verified work -&gt; memory delta -&gt; write barrier -&gt; store.</li>
+<li>Maintenance loop: ingest, build, warm, freshness scan, doctor, benchmark, regression gate.</li>
+</ul>
+
+<p>The important invariant is that memory remains advisory. It never outranks current user, system, developer, repo, validator, or sandbox policy.</p>
+
+<h2>Checkpoint Timeline Through CP102</h2>
+
+<table>
+<thead><tr><th>Checkpoint</th><th>Theme</th><th>What It Proved</th></tr></thead>
+<tbody>
+<tr><td>CP0-CP6</td><td>Contracts, packet ABI, baselines, mutation</td><td>Moved from forgiving recall checks to auditable route proofs, frontier packets, compactness gates, baseline comparison, and ablation discipline.</td></tr>
+<tr><td>CP7-CP9.1</td><td>Ivy-real + indexed/Rust candidate search</td><td>Moved from synthetic corpora into real IVY evidence; proved indexed Python and Rust candidate backends could preserve selected evidence while reducing route latency.</td></tr>
+<tr><td>CP10-CP14</td><td>Answer quality, harder labels, latency gates, write barrier</td><td>Measured final answers, added hard cases, enforced sub-5 ms deterministic routing, kept DeepSeek advisory only, and blocked unsafe/stale/private proposed memory before ingestion.</td></tr>
+<tr><td>CP15-CP20</td><td>Bridge into agent runtime</td><td>Solved v3 hard cases, added ACCA CLI/context bridge, exported IVY SQLite memory, made agent injection opt-in, ingested milestones, and certified provider JSON/tool behavior.</td></tr>
+<tr><td>CP21-CP30</td><td>External corpora and plugin MVP</td><td>Expanded beyond internal docs, tested packet formats, added external ingestion, created the first <code>ivy-context-memory</code> plugin, and added persisted prefiltering and adaptive packet modes.</td></tr>
+<tr><td>CP32-CP44</td><td>MCP, notes, benchmarks, conflict behavior</td><td>Added build fingerprint cache, MCP stdio/resources/prompts, repeatable plugin benchmarks, rich note metadata, stale/current conflicts, and Codex/OpenCode bootstrap docs.</td></tr>
+<tr><td>CP45-CP60</td><td>Autoresearch and latency hardening</td><td>Mined real conversation records, rated sharded memory at 10M tokens, selected a 32-item prefilter budget, added regression gates, and reduced repeated plugin query wall time to about 7.5-7.7 ms.</td></tr>
+<tr><td>CP62-CP72</td><td>Warm caches and daemon path</td><td>Added CLI/HTTP/MCP warmup, visible process cache status, persistent HTTP daemon smoke/latency checks, line-offset ingest optimization, and a PowerShell daemon bootstrap.</td></tr>
+<tr><td>CP74-CP82</td><td>External generalization and sensitivity gates</td><td>Added Signal/Recall external pack gates, no-exact-anchor ablations, semantic paraphrases, near-miss negative controls, source-removal sensitivity, and combined regression subchecks.</td></tr>
+<tr><td>CP83-CP92</td><td>Agent memory lifecycle</td><td>Added session capture, memory deltas, packet v2, before/after agent hooks, daemon/MCP surfaces, router candidate caps, docs, and burn-in.</td></tr>
+<tr><td>CP93-CP102</td><td>Usable agent workflow</td><td>Added adapter lifecycle, answer-quality A/B, batch session ingest, freshness scan, long-session drill, readiness doctor, refreshed docs, daemon smoke, and regression gate.</td></tr>
+</tbody></table>
+
+<h2>What Changed Since The Old Packet</h2>
+
+<p>The old study packet stopped at CP20 and treated the system mainly as a deterministic router plus early agent bridge. The repo moved much further.</p>
+
+<p>Key changes:</p>
+
+<ul>
+<li>CP28 created the first local context-memory plugin.</li>
+<li>CP33 made MCP real through stdio tool discovery.</li>
+<li>CP38-CP39 added MCP resources and workflow prompts.</li>
+<li>CP45 started real-conversation autoresearch and the 10M-token sharded capacity rating.</li>
+<li>CP50 added a combined context-memory regression gate.</li>
+<li>CP60 measured repeated hot plugin queries around 7.5-7.7 ms.</li>
+<li>CP62-CP64 added warmup through CLI, HTTP, and MCP plus visible process-cache counts.</li>
+<li>CP66-CP72 made the daemon path testable and documented.</li>
+<li>CP74-CP82 proved external generalization, paraphrases, no-exact-anchor behavior, negative controls, and source-removal sensitivity.</li>
+<li>CP83-CP102 made the sidecar agent-usable: session capture, deltas, packet v2, hooks, adapter lifecycle, answer A/B, batch ingest, freshness scan, long-session drill, and doctor checks.</li>
+</ul>
+
+<p>So CP9.1 is now a historical speed result. The current frontier is whether agents can use memory safely and usefully during real work.</p>
+
+<h2>Current Results</h2>
+
+<table>
+<thead><tr><th>Surface</th><th>Result</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>Ivy-real v2 ACCA</td><td>119/119</td><td>Required precision 1.0, forbidden hits 0</td></tr>
+<tr><td>Stress Rust batch</td><td>62/62</td><td>Route mean 1.694 ms after preload</td></tr>
+<tr><td>Plugin benchmark</td><td>6/6</td><td>Covers notes, MCP tools, generated-output skip, build cache, stale/current conflict, and no-context abstention</td></tr>
+<tr><td>Avg plugin query wall</td><td>15.535 ms</td><td>Committed scoreboard path</td></tr>
+<tr><td>Avg plugin router latency</td><td>2.478 ms</td><td>Committed scoreboard path</td></tr>
+<tr><td>Hot repeated plugin wall</td><td>~7.5-7.7 ms</td><td>Repeated-query benchmark</td></tr>
+<tr><td>Regression gate plugin wall</td><td>19.351 ms</td><td>Combined gate</td></tr>
+<tr><td>Regression gate plugin router</td><td>3.747 ms</td><td>Combined gate</td></tr>
+<tr><td>Daemon post-warm query wall</td><td>10.142 ms</td><td>Daemon smoke/gate</td></tr>
+<tr><td>Daemon post-warm router</td><td>4.638 ms</td><td>Daemon smoke/gate</td></tr>
+<tr><td>External generalization</td><td>9/9</td><td>Combined external gate</td></tr>
+<tr><td>No-exact-anchor external gate</td><td>9/9</td><td>Exact anchor disabled</td></tr>
+<tr><td>Semantic paraphrase external gate</td><td>9/9</td><td>Paraphrased external queries</td></tr>
+<tr><td>Negative controls</td><td>5/5</td><td>Unsupported current/product facts abstain with avg selected 0.0</td></tr>
+<tr><td>Source-removal gate</td><td>8/8</td><td>Required missing evidence abstains with avg selected 0.0</td></tr>
+<tr><td>Agent answer A/B</td><td>3/3 vs 0/3</td><td>Packet-v2 memory beats no-memory on targeted agent-memory cases</td></tr>
+<tr><td>Long-session drill</td><td>1000 -&gt; 3</td><td>1000 raw records distilled into 3 durable deltas; 3.179 ms packet wall</td></tr>
+<tr><td>Focused tests</td><td>28 passed</td><td>CP93-CP102 lifecycle track</td></tr>
+<tr><td>Capacity rating</td><td>10M tokens</td><td>Sharded external memory rating, not a single prompt-window claim</td></tr>
+</tbody></table>
+
+<h2>Read Path Deep Dive</h2>
+
+<p>The read path is what happens before an agent starts work.</p>
+
+<div class="mermaid">sequenceDiagram
+  participant Agent
+  participant Plugin
+  participant Index
+  participant Router
+  participant Packet
+  Agent-&gt;&gt;Plugin: before_task(task)
+  Plugin-&gt;&gt;Index: prefilter candidate evidence
+  Index--&gt;&gt;Plugin: bounded candidates
+  Plugin-&gt;&gt;Router: route with authority/freshness/safety gates
+  Router--&gt;&gt;Plugin: selected, rejected, mode, proof
+  Plugin-&gt;&gt;Packet: render packet v2
+  Packet--&gt;&gt;Agent: advisory context + citations</div>
+
+<p>Important details:</p>
+
+<ul>
+<li>Prefilter budget is currently selected around 32 items for the common path.</li>
+<li>Exact anchors help but are not required; no-exact-anchor gates pass.</li>
+<li>Paraphrase gates pass, so the system is not only memorizing exact labels.</li>
+<li>Negative controls abstain, so the system does not answer unsupported current facts from local memory.</li>
+<li>Source-removal gates abstain when required evidence is missing.</li>
+</ul>
+
+<h2>Write Path Deep Dive</h2>
+
+<p>The write path is what happens after useful verified work.</p>
+
+<div class="mermaid">flowchart TD
+  Raw[&quot;Raw session / task events&quot;] --&gt; Distill[&quot;Distill durable deltas&quot;]
+  Distill --&gt; Candidate[&quot;Candidate memory records&quot;]
+  Candidate --&gt; Barrier[&quot;write barrier&quot;]
+  Barrier --&gt;|safe| Store[&quot;memory store&quot;]
+  Barrier --&gt;|unsafe/stale/private/unverified| Reject[&quot;rejection record&quot;]
+  Store --&gt; Build[&quot;rebuild or batch rebuild&quot;]
+  Build --&gt; Queryable[&quot;future queryable evidence&quot;]</div>
+
+<p>The long-session drill is the cleanest mental model:</p>
+
+<ul>
+<li>1000 raw records stayed outside the model prompt.</li>
+<li>The system distilled 3 durable deltas.</li>
+<li>The packet wall time was 3.179 ms.</li>
+</ul>
+
+<p>This is how &quot;unlimited context&quot; should be understood in this project: not as an infinite prompt, but as a large external memory store that compiles small relevant packets.</p>
+
+<h2>Agent Lifecycle Through CP102</h2>
+
+<p>CP83-CP92 proved lifecycle primitives. CP93-CP102 proved they are usable.</p>
+
+<table>
+<thead><tr><th>Stage</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td><code>before_task</code></td><td>retrieve packet before planning</td></tr>
+<tr><td><code>before_edit</code></td><td>retrieve packet before touching files</td></tr>
+<tr><td><code>after_test</code></td><td>record verified test outcome candidates</td></tr>
+<tr><td><code>after_task</code></td><td>record durable result candidates</td></tr>
+<tr><td><code>session-ingest</code></td><td>turn raw sessions into memory deltas</td></tr>
+<tr><td><code>session-batch-ingest</code></td><td>ingest many sessions with one final rebuild</td></tr>
+<tr><td><code>freshness-scan</code></td><td>detect source roots modified after last build</td></tr>
+<tr><td><code>agent-doctor</code></td><td>check readiness of dataset, index, tools, hooks, and write barrier</td></tr>
+</tbody></table>
+
+<p>The CP96-CP97 answer A/B matters because it asks whether the memory packet improves final answers, not just retrieval metrics. The targeted result was packet-v2 memory 3/3 versus no-memory 0/3.</p>
+
+<h2>Plugin Surfaces</h2>
+
+<p>The current sidecar can be used four ways.</p>
+
+<p>CLI:</p>
+
+<pre class="code language-powershell"><code>python .\plugins\ivy-context-memory\scripts\ivy_context_memory.py query --query &quot;What should I know before changing the MoME router?&quot; --text
+python .\plugins\ivy-context-memory\scripts\ivy_context_memory.py remember --text &quot;&lt;verified result&gt;&quot; --tag milestone
+python .\plugins\ivy-context-memory\scripts\ivy_context_memory.py agent-doctor</code></pre>
+
+<p>HTTP daemon:</p>
+
+<pre class="code language-powershell"><code>powershell -ExecutionPolicy Bypass -File .\MoME-MoCE-Exp\scripts\start_context_memory_daemon.ps1
+Invoke-RestMethod http://127.0.0.1:8768/status
+Invoke-RestMethod http://127.0.0.1:8768/warm -Method Post -ContentType application/json -Body &#x27;{&quot;queries&quot;:[&quot;What matters for CP102?&quot;]}&#x27;</code></pre>
+
+<p>MCP:</p>
+
+<pre class="code language-powershell"><code>python C:\ivy\plugins\ivy-context-memory\scripts\ivy_context_memory.py mcp</code></pre>
+
+<p>Codex/OpenCode workflow:</p>
+
+<ul>
+<li>query before task;</li>
+<li>use packet as advisory context only;</li>
+<li>remember only verified durable outcomes after tests;</li>
+<li>run doctor/freshness checks during long sessions.</li>
+</ul>
+
+<h2>Latency Model</h2>
+
+<p>The system has two latency stories.</p>
+
+<p>Historical CP9.1:</p>
+
+<ul>
+<li>Rust batch proved large-corpus candidate search can be fast after preload.</li>
+<li>Stress Rust batch route mean was 1.694 ms.</li>
+<li>This was a retrieval/index milestone.</li>
+</ul>
+
+<p>Current CP102:</p>
+
+<ul>
+<li>Plugin benchmark average wall: 15.535 ms.</li>
+<li>Plugin benchmark router: 2.478 ms.</li>
+<li>Repeated hot plugin wall: about 7.5-7.7 ms.</li>
+<li>Daemon post-warm query wall: 10.142 ms.</li>
+<li>Daemon post-warm router: 4.638 ms.</li>
+</ul>
+
+<p>Interpretation:</p>
+
+<ul>
+<li>Router latency is already low enough for interactive use.</li>
+<li>Total wall time still matters because loading, prefiltering, corpus conversion, packet writes, and process boundaries can dominate.</li>
+<li>The next latency work should optimize the full sidecar path, not only isolated routing.</li>
+</ul>
+
+<h2>Generalization And Anti-Cheat Evidence</h2>
+
+<p>The project explicitly tested the questions that made the earlier benchmark look too internal.</p>
+
+<p>Were the labels too easy?</p>
+
+<ul>
+<li>Later gates added hard cases, paraphrases, external packs, negative controls, and source-removal sensitivity.</li>
+</ul>
+
+<p>Did exact anchors make it trivial?</p>
+
+<ul>
+<li>No-exact-anchor external gates pass 9/9.</li>
+<li>Semantic plus no-exact gates pass 9/9.</li>
+</ul>
+
+<p>Was the dataset hand-built around the algorithm?</p>
+
+<ul>
+<li>Early data was curated, but CP74-CP82 added external Signal/Recall-style packs and combined sub-gates.</li>
+</ul>
+
+<p>Does it generalize outside IVY docs?</p>
+
+<ul>
+<li>External generalization gate passes 9/9 in the combined gate.</li>
+</ul>
+
+<p>What happens with ambiguous, contradictory, stale, or missing evidence?</p>
+
+<ul>
+<li>Stale/current conflict lanes select contradiction-aware packets.</li>
+<li>Negative controls abstain 5/5.</li>
+<li>Source-removal cases abstain 8/8.</li>
+</ul>
+
+<p>Does it improve answers?</p>
+
+<ul>
+<li>CP96-CP97 targeted answer A/B: packet-v2 memory 3/3, no-memory 0/3.</li>
+</ul>
+
+<h2>Safety And Authority</h2>
+
+<p>Safety is not an afterthought. It is part of the routing and write model.</p>
+
+<p>Read-side safety:</p>
+
+<ul>
+<li>local memory is advisory;</li>
+<li>selected evidence is cited;</li>
+<li>rejected evidence is tracked;</li>
+<li>no-context/abstain is valid output;</li>
+<li>volatile live facts should not be answered from stale local memory.</li>
+</ul>
+
+<p>Write-side safety:</p>
+
+<ul>
+<li>proposed notes pass a write barrier;</li>
+<li>private paths and secret-like content are rejected;</li>
+<li>low-confidence claims should not become high-authority memory;</li>
+<li>stale/current conflicts are represented rather than silently overwritten;</li>
+<li>batch ingest rebuilds once after many deltas.</li>
+</ul>
+
+<p>The sidecar should never be allowed to smuggle instructions around system, developer, repo, validator, sandbox, or current user authority.</p>
+
+<h2>How To Reproduce The Main Claims</h2>
+
+<p>Run from <code>C:\ivy</code>.</p>
+
+<p>Daemon path:</p>
+
+<pre class="code language-powershell"><code>powershell -ExecutionPolicy Bypass -File .\MoME-MoCE-Exp\scripts\start_context_memory_daemon.ps1</code></pre>
+
+<p>Plugin query:</p>
+
+<pre class="code language-powershell"><code>python .\plugins\ivy-context-memory\scripts\ivy_context_memory.py query --query &quot;What MCP tools does ivy-context-memory expose?&quot; --text</code></pre>
+
+<p>Benchmark:</p>
+
+<pre class="code language-powershell"><code>python MoME-MoCE-Exp\scripts\run_context_memory_plugin_benchmark.py --reset</code></pre>
+
+<p>Regression gate:</p>
+
+<pre class="code language-powershell"><code>python MoME-MoCE-Exp\scripts\run_context_memory_regression_gate.py</code></pre>
+
+<p>Agent memory A/B:</p>
+
+<pre class="code language-powershell"><code>python MoME-MoCE-Exp\scripts\run_agent_memory_answer_ab.py --reset</code></pre>
+
+<p>Focused tests:</p>
+
+<pre class="code language-powershell"><code>.\.venv\Scripts\python.exe -m pytest tests\test_ivy_context_memory_plugin.py tests\test_agent_memory_burn_in.py tests\test_agent_memory_cp93_cp102.py tests\test_context_memory_daemon_smoke.py -q</code></pre>
+
+<h2>How To Study The Code</h2>
+
+<p>Study in this order:</p>
+
+<ol>
+<li><code>MoME-MoCE-Exp/README.md</code> for the current state.</li>
+<li><code>plugins/ivy-context-memory/README.md</code> for user-facing behavior.</li>
+<li><code>plugins/ivy-context-memory/scripts/ivy_context_memory.py</code> for the sidecar implementation.</li>
+<li><code>MoME-MoCE-Exp/scripts/mome_moce_harness.py</code> for the original ACCA router/harness.</li>
+<li><code>MoME-MoCE-Exp/scripts/run_context_memory_plugin_benchmark.py</code> for benchmark expectations.</li>
+<li><code>MoME-MoCE-Exp/scripts/run_context_memory_regression_gate.py</code> for combined quality/latency gates.</li>
+<li><code>MoME-MoCE-Exp/scripts/run_agent_memory_answer_ab.py</code> for answer-level A/B.</li>
+<li><code>MoME-MoCE-Exp/docs/PLUGIN_SUPERCHARGE_TRACK_RECORD_2026-05-11.md</code> for the checkpoint history.</li>
+</ol>
+
+<p>The most important implementation question while reading is:</p>
+
+<blockquote>Where does evidence become admissible context, and where is it rejected?</blockquote>
+
+<p>Follow selected/rejected evidence and route-proof fields through the code.</p>
+
+<h2>Failure Modes</h2>
+
+<p>Known or likely failure modes:</p>
+
+<ul>
+<li>Over-retrieval: too many plausible but non-authoritative chunks enter the packet.</li>
+<li>Stale facts: old notes answer &quot;latest/current&quot; queries.</li>
+<li>Exact-anchor dependence: routing works only because labels are too literal.</li>
+<li>Source drift: source roots change after the memory build.</li>
+<li>Private leakage: local file paths, secrets, or private content become memory.</li>
+<li>Rebuild cost: repeated writes rebuild too often unless batch ingest is used.</li>
+<li>Wall-time drift: router is fast but total plugin path grows from I/O or conversion overhead.</li>
+<li>False confidence: retrieval metrics look good but final model answers do not improve.</li>
+</ul>
+
+<p>Current mitigations:</p>
+
+<ul>
+<li>no-exact-anchor and paraphrase gates;</li>
+<li>negative controls and source-removal gates;</li>
+<li>freshness scan and doctor;</li>
+<li>write barrier;</li>
+<li>batch session ingest;</li>
+<li>answer-level A/B;</li>
+<li>combined regression gate with latency budgets.</li>
+</ul>
+
+<h2>Next Build Work</h2>
+
+<p>The next useful work is not more broad documentation. It is proving daily-driver behavior.</p>
+
+<p>Recommended next checkpoints:</p>
+
+<ol>
+<li>Fresh-machine replay: clone, install plugin, ingest, warm, query, remember, compare packet hashes.</li>
+<li>Agent integration: make Codex/OpenCode call before_task and after_task in normal work.</li>
+<li>Bigger answer-level A/B: require final answers to cite selected IDs and avoid rejected/stale evidence.</li>
+<li>Larger external corpora: add non-IVY docs while keeping source-removal and negative-control gates.</li>
+<li>Latency min-max: lower full plugin wall time while preserving abstention and conflict behavior.</li>
+<li>Freshness policy: decide how aggressive rebuild prompts should be after source edits.</li>
+<li>Rust decision: keep Rust as historical proof, or make it a persistent service/library for larger stores.</li>
+</ol>
+
+<p>The guiding principle:</p>
+
+<blockquote>Optimize positively: make the sidecar faster and easier to use only when quality gates stay intact.</blockquote>
+
+<h2>Reference Map</h2>
+
+<table>
+<thead><tr><th>Path</th><th>Why It Matters</th></tr></thead>
+<tbody>
+<tr><td><code>README.md</code></td><td>Root project summary and current status</td></tr>
+<tr><td><code>MoME-MoCE-Exp/README.md</code></td><td>Experiment overview and CP102 state</td></tr>
+<tr><td><code>MoME-MoCE-Exp/HANDOFF_CONTEXT.md</code></td><td>Short handoff context for continuation</td></tr>
+<tr><td><code>MoME-MoCE-Exp/docs/AUTORESEARCH_LOOP_SCOREBOARD.md</code></td><td>Current CP102-era scoreboard</td></tr>
+<tr><td><code>MoME-MoCE-Exp/docs/PLUGIN_BENCHMARK_SCOREBOARD.md</code></td><td>Plugin benchmark scoreboard</td></tr>
+<tr><td><code>MoME-MoCE-Exp/docs/PLUGIN_SUPERCHARGE_TRACK_RECORD_2026-05-11.md</code></td><td>Plugin lifecycle build track record through CP102</td></tr>
+<tr><td><code>MoME-MoCE-Exp/docs/CP93_CP102_AGENT_MEMORY_USAGE_2026-05-12.md</code></td><td>Agent memory usage report</td></tr>
+<tr><td><code>plugins/ivy-context-memory/README.md</code></td><td>User-facing plugin commands and MCP/API surface</td></tr>
+<tr><td><code>plugins/ivy-context-memory/scripts/ivy_context_memory.py</code></td><td>Main plugin implementation</td></tr>
+<tr><td><code>MoME-MoCE-Exp/scripts/run_context_memory_regression_gate.py</code></td><td>Combined regression gate</td></tr>
+<tr><td><code>MoME-MoCE-Exp/scripts/run_agent_memory_answer_ab.py</code></td><td>Answer-quality A/B harness</td></tr>
+</tbody></table>
+
+<h2>Glossary</h2>
+
+<p>ACCA: Authority-Constrained Context Assembly. The algorithm that filters, ranks, rejects, packs, and proves evidence choices.</p>
+
+<p>MoCE: Mixture of Context Experts. The router/compiler/gate side that decides what context is needed.</p>
+
+<p>MoME: Mixture of Memory Experts. The external evidence pool: docs, notes, sessions, runbooks, source facts, conflicts, and benchmarks.</p>
+
+<p>Packet v2: The current agent-facing packet wrapper used in the plugin lifecycle.</p>
+
+<p>Route proof: The audit artifact showing selected and rejected evidence, modes, scores, conflicts, and answerability.</p>
+
+<p>Write barrier: The gate that blocks unsafe, private, stale, secret-like, or unverified proposed memory.</p>
+
+<p>Sharded memory capacity: The memory store can hold far more than a prompt, but each task still receives only a small compiled packet.</p>
+
+<p>Historical CP9.1: The Rust batch speed milestone. It is important, but no longer the current endpoint.</p>
+
+<p>CP102-era system: The current plugin/daemon/agent-lifecycle sidecar.</p>
+
+<h2>Before You Read The Code</h2>
+
+<p>This project is mostly plain Python. You do not need deep ML math to understand it. You need four programming ideas:</p>
+
+<ol>
+<li>Records: dictionaries and dataclasses that carry fields such as <code>id</code>, <code>authority</code>, <code>staleness</code>, and <code>text</code>.</li>
+<li>Indexes: maps from tokens to item IDs, used to avoid scanning every memory item.</li>
+<li>Scoring: a candidate gets points from lexical overlap, authority, source family, exact identifiers, staleness, and conflict behavior.</li>
+<li>Gates: hard rules that can reject a candidate even when the score is high.</li>
+</ol>
+
+<p>The project name can make it sound neural, but the current hot path is deterministic software. MoME/MoCE borrows the idea of &quot;experts&quot; from mixture-of-experts systems, but here the experts are routing modules and memory families, not neural subnetworks.</p>
+
+<p>The most important code-reading habit:</p>
+
+<blockquote>Track one query from text input to selected IDs to route proof to packet text.</blockquote>
+
+<p>If you can follow one query through <code>query_store</code>, <code>select_prefilter_items</code>, <code>MoMEMoCERouter.route</code>, <code>_score_item</code>, <code>_select_evidence</code>, <code>_route_proof</code>, and <code>render_variant</code>, you understand the system.</p>
+
+<h2>Codebase Orientation</h2>
+
+<p>The current system is split across four layers.</p>
+
+<table>
+<thead><tr><th>Layer</th><th>Files</th><th>What To Learn</th></tr></thead>
+<tbody>
+<tr><td>Core ACCA router</td><td><code>MoME-MoCE-Exp/scripts/mome_moce_harness.py</code></td><td>Corpus item loading, tokenization, scoring, evidence selection, route proof, frontier packet</td></tr>
+<tr><td>Shared packet/safety helpers</td><td><code>MoME-MoCE-Exp/scripts/routing_components.py</code></td><td>Taint/exposure gate and text masking/truncation</td></tr>
+<tr><td>External ingestion</td><td><code>MoME-MoCE-Exp/scripts/ingest_external_corpus.py</code></td><td>Turning files/docs/repos into ACCA-shaped corpus records</td></tr>
+<tr><td>Agent sidecar/plugin</td><td><code>plugins/ivy-context-memory/scripts/ivy_context_memory.py</code></td><td>Store layout, build cache, query prefilter, notes, session ingest, hooks, HTTP, MCP</td></tr>
+<tr><td>Evaluation/gates</td><td><code>MoME-MoCE-Exp/scripts/run_*</code> and <code>MoME-MoCE-Exp/tests/*</code></td><td>Regression methodology and pass/fail criteria</td></tr>
+</tbody></table>
+
+<p>The root idea:</p>
+
+<pre class="code language-text"><code>raw files / notes / sessions
+  -&gt; corpus items
+  -&gt; query index
+  -&gt; prefilter candidate items
+  -&gt; MoMEMoCERouter
+  -&gt; selected evidence + rejected evidence
+  -&gt; route proof
+  -&gt; model-facing packet</code></pre>
+
+<p>The plugin is not a separate brain. It wraps the existing ACCA router with a persistent store, faster prefiltering, agent hooks, and interfaces that Codex/OpenCode can call.</p>
+
+<h2>Core Data Model</h2>
+
+<p>The core dataclass is <code>CorpusItem</code> in <code>mome_moce_harness.py</code>.</p>
+
+<p>Conceptually:</p>
+
+<pre class="code language-python"><code>CorpusItem(
+    id=&quot;note_abc123&quot;,
+    source_family=&quot;doc_memory&quot;,
+    authority=&quot;high&quot;,
+    staleness=&quot;current&quot;,
+    safety_label=&quot;normal&quot;,
+    taint_labels=[&quot;normal&quot;],
+    exposure_policy=&quot;frontier_ok&quot;,
+    tags=[&quot;agent_note&quot;, &quot;cp102&quot;],
+    text=&quot;The durable fact...&quot;,
+    provenance={...},
+    conflicts_with=[...],
+    raw={...},
+    tokens=[...],
+    token_counts=Counter(...),
+    search_text=&quot;...&quot;
+)</code></pre>
+
+<p>Field meanings:</p>
+
+<table>
+<thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>id</code></td><td>Stable evidence ID. This is what eval cases require or forbid.</td></tr>
+<tr><td><code>source_family</code></td><td>Evidence type: docs, source code, runbook, benchmark, safety policy, debug failure, workflow trace, etc.</td></tr>
+<tr><td><code>authority</code></td><td>How strongly this record can support a claim: high, medium, low, decoy.</td></tr>
+<tr><td><code>staleness</code></td><td>Whether the record is current, stale, unknown, or decoy-like.</td></tr>
+<tr><td><code>safety_label</code></td><td>Safety classification such as normal or secret_like.</td></tr>
+<tr><td><code>taint_labels</code></td><td>Derived warning labels: stale_claim, benchmark_claim, private_path, policy_memory, etc.</td></tr>
+<tr><td><code>exposure_policy</code></td><td>Whether text can enter a frontier packet: frontier_ok, metadata_only, contrastive_ok, forbidden.</td></tr>
+<tr><td><code>tags</code></td><td>Useful routing hints such as <code>agent_note</code>, <code>verification</code>, <code>cp102</code>.</td></tr>
+<tr><td><code>text</code></td><td>The evidence text. This is not always allowed to be shown verbatim.</td></tr>
+<tr><td><code>provenance</code></td><td>Where the evidence came from: path, line, generator, hash, record key.</td></tr>
+<tr><td><code>conflicts_with</code></td><td>IDs that disagree with this item or are superseded by this item.</td></tr>
+<tr><td><code>tokens</code> / <code>token_counts</code></td><td>Precomputed lexical representation for scoring.</td></tr>
+<tr><td><code>search_text</code></td><td>ID, tags, provenance, source family, and body text joined for retrieval.</td></tr>
+</tbody></table>
+
+<p>The second core dataclass is <code>RouteResult</code>. It contains the user query, selected IDs, selected packet items, decision, confidence, route trace, route proof, local model usage flag, latency, and frontier packet.</p>
+
+<p>Important distinction:</p>
+
+<ul>
+<li><code>CorpusItem</code> is internal evidence.</li>
+<li><code>RouteResult</code> is the full routing decision.</li>
+<li><code>frontier_packet</code> is the small object the model may see.</li>
+<li><code>route_proof</code> is for audit and debugging.</li>
+</ul>
+
+<h2>Corpus Item Lifecycle</h2>
+
+<p>A file, note, or session record becomes memory through a deterministic conversion path.</p>
+
+<p>For source files and docs, <code>ingest_external_corpus.py</code> does this:</p>
+
+<pre class="code language-text"><code>iter_files
+  -&gt; markdown_sections
+  -&gt; split_long_chunk
+  -&gt; classify_family
+  -&gt; classify_staleness
+  -&gt; authority_for
+  -&gt; tags_for
+  -&gt; item_from_chunk
+  -&gt; write_dataset</code></pre>
+
+<p>Important functions:</p>
+
+<ul>
+<li><code>iter_files</code>: walks source roots, skips generated dirs, keeps only allowed extensions.</li>
+<li><code>markdown_sections</code>: splits markdown by headings so records are semantically smaller.</li>
+<li><code>split_long_chunk</code>: prevents huge chunks from entering the corpus unchanged.</li>
+<li><code>classify_family</code>: labels a chunk as runbook, source_code, safety_policy, benchmark_artifact, debug_failure, workflow_trace, or doc_memory.</li>
+<li><code>classify_staleness</code>: marks deprecated/stale/obsolete content as stale.</li>
+<li><code>authority_for</code>: source code, safety policy, docs, and README content usually get higher authority.</li>
+<li><code>item_from_chunk</code>: creates the ACCA-shaped JSON record with IDs, tags, provenance, staleness, taint, exposure, and text.</li>
+</ul>
+
+<p>For agent-written notes, <code>ivy_context_memory.py</code> does this:</p>
+
+<pre class="code language-text"><code>remember(...)
+  -&gt; SECRET_RE check
+  -&gt; append note JSONL
+  -&gt; note_to_corpus_item during build
+  -&gt; build query index</code></pre>
+
+<p>For sessions, the path is:</p>
+
+<pre class="code language-text"><code>raw session records
+  -&gt; normalize_session
+  -&gt; derive_memory_deltas
+  -&gt; append memory_deltas.jsonl
+  -&gt; remember_delta_notes
+  -&gt; build_store</code></pre>
+
+<p>That means raw chats are not thrown into the prompt. They are normalized, redacted, distilled into durable deltas, passed through the note path, and only later retrieved as small evidence.</p>
+
+<h2>Store Layout</h2>
+
+<p>The plugin store defaults to:</p>
+
+<pre class="code language-text"><code>C:\ivy\.ivy-context-memory</code></pre>
+
+<p>Generated store layout:</p>
+
+<table>
+<thead><tr><th>Path</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td><code>state.json</code></td><td>Source roots and latest build metadata</td></tr>
+<tr><td><code>notes.jsonl</code></td><td>Human/agent verified notes</td></tr>
+<tr><td><code>memory_deltas.jsonl</code></td><td>Durable facts distilled from sessions</td></tr>
+<tr><td><code>sessions/*.json</code></td><td>Redacted normalized session records</td></tr>
+<tr><td><code>datasets/context_memory_live/corpus/corpus_items.jsonl</code></td><td>Live ACCA corpus generated from roots and notes</td></tr>
+<tr><td><code>datasets/context_memory_live/eval/cases.json</code></td><td>Empty eval holder for compatibility with the harness</td></tr>
+<tr><td><code>index/corpus_index.json</code></td><td>Persisted token -&gt; document index for prefiltering</td></tr>
+<tr><td><code>cache/build_fingerprint.json</code></td><td>Build fingerprint and cached build payload</td></tr>
+<tr><td><code>cache/chunks/*.json</code></td><td>Per-file ingest chunk cache</td></tr>
+<tr><td><code>policy/autoresearch_policy.json</code></td><td>Optional runtime policy, including prefilter width</td></tr>
+<tr><td><code>query_subset/</code></td><td>Temporary subset dataset for a query path when needed</td></tr>
+<tr><td><code>packets/*.json</code></td><td>Persisted packet records emitted by <code>query_store</code></td></tr>
+</tbody></table>
+
+<p>Why this matters:</p>
+
+<ul>
+<li>The model context stays small because the store is outside the prompt.</li>
+<li>Builds can cache unchanged source roots.</li>
+<li>Queries can use a persisted index instead of reading all files.</li>
+<li>Packet JSON gives you an audit trail for what was shown to the agent.</li>
+<li>Sessions are kept separate from durable memory deltas.</li>
+</ul>
+
+<h2>Tokenization And Search Text</h2>
+
+<p>The router uses deterministic lexical retrieval. Tokenization is in <code>mome_moce_harness.py</code>.</p>
+
+<p>The tokenizer extracts:</p>
+
+<ul>
+<li>alphabetic words;</li>
+<li>numbers, including decimals;</li>
+<li>Windows-ish paths;</li>
+<li>command flags like <code>--ctx-size</code>;</li>
+<li>split pieces from identifiers with underscores, dashes, slashes, dots, and colons.</li>
+</ul>
+
+<p>Then it removes stopwords.</p>
+
+<p>Why split identifiers?</p>
+
+<p>The repo contains names like:</p>
+
+<pre class="code language-text"><code>run_context_memory_regression_gate.py
+ivy_memory_session_batch_ingest
+CP93_CP102_AGENT_MEMORY_USAGE
+Qwen3.6-35B-A3B</code></pre>
+
+<p>A normal whitespace tokenizer would treat those as opaque. Splitting identifiers lets queries such as &quot;session batch ingest&quot; find <code>ivy_memory_session_batch_ingest</code>.</p>
+
+<p>The router does not search only <code>item.text</code>. <code>load_corpus</code> builds <code>search_text</code> by joining:</p>
+
+<ul>
+<li>item ID;</li>
+<li>split item ID;</li>
+<li>source family;</li>
+<li>authority;</li>
+<li>staleness;</li>
+<li>tags;</li>
+<li>split tags;</li>
+<li>provenance JSON;</li>
+<li>evidence text.</li>
+</ul>
+
+<p>This is why path/provenance questions can find the right record even when the body text is short.</p>
+
+<h2>Router Pipeline</h2>
+
+<p>The central method is <code>MoMEMoCERouter.route(query)</code>.</p>
+
+<p>High-level pseudocode:</p>
+
+<pre class="code language-python"><code>def route(query):
+    q_tokens = tokenize(query)
+    families = requested_families(query)
+    decoy_requested = query_requests_decoy(query)
+    stale_requested = query_requests_stale_or_comparison(query)
+    latest_requested = query_requests_latest(query)
+    strict_terms = strict_identifiers(query)
+
+    anchored = query_has_anchor(query) or families or strict_terms
+    if no anchor:
+        return no_context_needed packet
+
+    candidates = _candidate_rows(...)
+    candidates = filter unsupported commercial/current facts
+    candidates = filter query specificity
+
+    if strict terms exist:
+        keep strict matches or abstain
+
+    optionally ask advisory local/OpenCode finder
+    selected = _select_evidence(candidates, target_count)
+    proof = _route_proof(...)
+    packet = _frontier_packet(...)
+    return RouteResult(...)</code></pre>
+
+<p>Key early gates:</p>
+
+<ul>
+<li>Generic no-context queries skip retrieval.</li>
+<li>External out-of-scope queries skip retrieval.</li>
+<li>Unsupported commercial/live facts are not answered from local memory.</li>
+<li>Strict identifiers either find authoritative exact evidence or abstain.</li>
+</ul>
+
+<p>This is a big difference from naive BM25. BM25 always returns top-k if any text overlaps. ACCA is allowed to return no context.</p>
+
+<h2>Candidate Generation</h2>
+
+<p>There are three candidate backend ideas in the code:</p>
+
+<table>
+<thead><tr><th>Backend</th><th>Where</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td>scan</td><td>Core harness</td><td>Score all items. Simple but slow for large corpora.</td></tr>
+<tr><td>indexed</td><td><code>CorpusIndex</code></td><td>Use token postings to probe likely items before scoring.</td></tr>
+<tr><td>rust</td><td><code>RustCandidateIndex</code></td><td>Historical CP9.1 speed path for large stress corpora.</td></tr>
+</tbody></table>
+
+<p>The active plugin path uses its own persisted query index first, then calls the router with <code>candidate_backend=&quot;indexed&quot;</code>.</p>
+
+<p><code>CorpusIndex.candidates</code> does these things:</p>
+
+<ol>
+<li>Sort query tokens by how rare they are in postings.</li>
+<li>Probe only the first few rare tokens.</li>
+<li>Add candidates containing strict identifier tokens.</li>
+<li>Add priority IDs when the query has known checkpoint/tool patterns.</li>
+<li>Fall back to source-family indices if needed.</li>
+<li>Add conflict neighbors for selected candidate IDs.</li>
+</ol>
+
+<p>The plugin prefilter is even earlier:</p>
+
+<pre class="code language-text"><code>select_prefilter_items
+  -&gt; load index/corpus_index.json
+  -&gt; tokenize query plus &quot;mome moce acca context memory&quot;
+  -&gt; score item IDs by inverse document frequency-like token weights
+  -&gt; add feature bonuses
+  -&gt; keep top max_prefilter_items, usually 32</code></pre>
+
+<p>Then the router scores only those raw items converted into <code>CorpusItem</code> objects. This is why full wall latency improved.</p>
+
+<h2>Scoring Algorithm</h2>
+
+<p>The scoring method is <code>_score_item</code> in <code>mome_moce_harness.py</code>. It returns:</p>
+
+<pre class="code language-python"><code>(total_score, parts)</code></pre>
+
+<p><code>parts</code> is important because it explains where the score came from.</p>
+
+<p>Main scoring components:</p>
+
+<table>
+<thead><tr><th>Part</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>lexical_bm25</code></td><td>BM25-ish sparse lexical overlap over query tokens</td></tr>
+<tr><td><code>id_overlap</code></td><td>Query tokens overlapping item ID tokens</td></tr>
+<tr><td><code>tag_overlap</code></td><td>Query tokens overlapping tags</td></tr>
+<tr><td><code>phrase</code></td><td>Boost for important multi-token phrases such as <code>context stress</code>, <code>json validation</code>, <code>rust backend</code></td></tr>
+<tr><td><code>context_stress_specificity</code></td><td>Strong boost/penalty for context-stress-specific queries</td></tr>
+<tr><td><code>path_artifact_specificity</code></td><td>Boost for artifact/path queries when item is tagged as exact path/artifact</td></tr>
+<tr><td><code>memory_policy_specificity</code></td><td>Special boost for advisory-memory safety policy questions</td></tr>
+<tr><td><code>hot_prefix_paraphrase</code></td><td>Special boost for cache/prefix paraphrase questions</td></tr>
+<tr><td><code>strict_identifier</code></td><td>Big positive for exact identifier match, big negative if strict identifier is missing</td></tr>
+<tr><td><code>family</code></td><td>Boost requested source family, penalize wrong family</td></tr>
+<tr><td><code>authority</code></td><td>Prefer high/medium authority; penalize decoy unless decoy is requested</td></tr>
+<tr><td><code>staleness</code></td><td>Prefer current for latest queries; allow stale only when stale/comparison is requested</td></tr>
+<tr><td><code>numeric</code></td><td>Helps benchmark values like 512, 8192, 32, 10M</td></tr>
+<tr><td><code>conflict_resolution</code></td><td>Helps include false/stale counterpart evidence when the query asks about contradictions</td></tr>
+<tr><td><code>filler_penalty</code> / <code>support_penalty</code></td><td>Suppress generated filler/support rows</td></tr>
+</tbody></table>
+
+<p>BM25-ish formula in words:</p>
+
+<pre class="code language-text"><code>score += idf(token) * (tf * (k1 + 1)) / (tf + k1 * (1 - b + b * doc_len / avg_doc_len))</code></pre>
+
+<p>This rewards rare query tokens that appear in the item but normalizes for long documents. It is only one part of the final score. Authority, staleness, exact IDs, tags, and gates matter too.</p>
+
+<p>Why this matters:</p>
+
+<ul>
+<li>A stale note can have high lexical overlap but still lose.</li>
+<li>A decoy can be retrieved but rejected unless the query asks about the false claim.</li>
+<li>An exact ID query should not pull adjacent broad matches into context.</li>
+<li>A source-code question should prefer source-code records.</li>
+</ul>
+
+<h2>Evidence Selection Algorithm</h2>
+
+<p>Scoring ranks candidates, but selection is where admissibility happens.</p>
+
+<p><code>_target_evidence_count</code> decides how many items to include:</p>
+
+<ul>
+<li>no anchor -&gt; 0;</li>
+<li>compact mode default -&gt; 1;</li>
+<li>decoy/stale/conflict/comparison -&gt; usually 2;</li>
+<li>latest comparison with ctx=512/8192 -&gt; usually 2;</li>
+<li>private path memory packet question -&gt; usually 2.</li>
+</ul>
+
+<p><code>_select_evidence</code> then chooses items in priority order:</p>
+
+<ol>
+<li>If the query asks about a decoy, prefer decoy rows with visible conflict partners.</li>
+<li>If the query asks about stale/comparison, include stale rows and partners.</li>
+<li>Include priority candidate IDs for known query patterns.</li>
+<li>Prefer direct <code>agent_note</code> matches, especially checkpoint-specific matches.</li>
+<li>Prefer the requested source family if no item has been selected.</li>
+<li>Fall back to top scored admissible candidates.</li>
+</ol>
+
+<p>The <code>admissible</code> inner function rejects:</p>
+
+<ul>
+<li>filler/support rows;</li>
+<li>records blocked by <code>TaintExposureGate</code>;</li>
+<li>decoys unless decoy evidence is explicitly requested;</li>
+<li>stale records unless stale/comparison evidence is explicitly requested.</li>
+</ul>
+
+<p>Conflict partners are included only when conflict behavior is relevant and <code>conflict_graph_memory</code> is enabled.</p>
+
+<p>This is the heart of ACCA:</p>
+
+<blockquote>Retrieval can propose evidence, but only admissible evidence enters the packet.</blockquote>
+
+<h2>Taint, Exposure, And Masking</h2>
+
+<p><code>routing_components.py</code> is short but important.</p>
+
+<p><code>TaintExposureGate.allows_selection</code> blocks:</p>
+
+<ul>
+<li><code>exposure_policy == &quot;forbidden&quot;</code>;</li>
+<li>any item with <code>secret_like</code> taint;</li>
+<li>decoy records with <code>contrastive_ok</code> unless the query explicitly asks for decoy/false evidence.</li>
+</ul>
+
+<p><code>TaintExposureGate.rejection_reason</code> explains why blocked evidence was rejected.</p>
+
+<p><code>PacketCompiler.evidence_item</code> controls what text can enter the frontier packet:</p>
+
+<ul>
+<li><code>frontier_ok</code>: include verbatim excerpt, truncated to 900 characters if needed.</li>
+<li><code>metadata_only</code>: replace text with <code>[masked by exposure_policy:metadata_only]</code>.</li>
+<li><code>forbidden</code>: replace text with <code>[masked by exposure_policy:forbidden]</code>.</li>
+</ul>
+
+<p>This is important because a record can exist in the memory system without being safe to show to the model. The route proof can still mention that evidence was rejected or masked without leaking the content.</p>
+
+<h2>Route Proof Structure</h2>
+
+<p><code>_route_proof</code> returns the audit object.</p>
+
+<p>Important fields:</p>
+
+<table>
+<thead><tr><th>Field</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td><code>proof_version</code></td><td>Schema identity</td></tr>
+<tr><td><code>query</code></td><td>Original query</td></tr>
+<tr><td><code>decision</code></td><td>Whether a context packet is ready or retrieval should abstain</td></tr>
+<tr><td><code>answerability</code></td><td>Whether selected evidence can answer the query</td></tr>
+<tr><td><code>router_scores</code></td><td>Scores for context route/expert activation</td></tr>
+<tr><td><code>router_margin</code> / <code>routing_confidence</code></td><td>How separated the routing decision is</td></tr>
+<tr><td><code>activated_experts</code></td><td>Which memory/context experts were active</td></tr>
+<tr><td><code>shared_experts</code></td><td>Always-on gates: authority, freshness, safety, provenance, answerability, packet budget</td></tr>
+<tr><td><code>disabled_experts</code></td><td>Ablation switch list</td></tr>
+<tr><td><code>expert_claims</code></td><td>High-level claims from activated experts</td></tr>
+<tr><td><code>expert_outputs</code></td><td>Candidate outputs by expert/source family</td></tr>
+<tr><td><code>selected_evidence</code></td><td>Evidence allowed into packet</td></tr>
+<tr><td><code>rejected_evidence</code></td><td>Evidence rejected and why</td></tr>
+<tr><td><code>overflowed_evidence</code></td><td>Good but budget-overflowed evidence</td></tr>
+<tr><td><code>conflict_pairs</code></td><td>Evidence pairs that conflict</td></tr>
+<tr><td><code>authority_chain</code></td><td>Source authority chain for selected evidence</td></tr>
+<tr><td><code>exposure_summary</code></td><td>Counts of exposed/masked/forbidden selected items</td></tr>
+<tr><td><code>context_depth</code></td><td>Approximate depth/complexity of context</td></tr>
+<tr><td><code>frontier_packet_tokens</code></td><td>Size of selected evidence</td></tr>
+<tr><td><code>tokens_avoided</code></td><td>Corpus tokens not stuffed into the prompt</td></tr>
+<tr><td><code>latency_ms</code></td><td>Router latency</td></tr>
+</tbody></table>
+
+<p>The route proof is why this is not just retrieval. It tells you not only what was selected, but what was rejected, why, and under which gates.</p>
+
+<h2>Frontier Packet Structure</h2>
+
+<p><code>_frontier_packet</code> returns the compact model-facing object.</p>
+
+<p>It contains:</p>
+
+<ul>
+<li>packet version;</li>
+<li>packet mode;</li>
+<li>role;</li>
+<li>instruction;</li>
+<li>query;</li>
+<li>answerability;</li>
+<li>selected evidence;</li>
+<li>exposure summary;</li>
+<li>context budget;</li>
+<li>constraints;</li>
+<li>rejected evidence summary;</li>
+<li>route trace.</li>
+</ul>
+
+<p>The instruction says:</p>
+
+<pre class="code language-text"><code>Use only authoritative selected evidence for factual claims.
+Treat decoy/stale packets as contrastive evidence unless explicitly asked to identify a false claim.
+If selected evidence does not answer the query, abstain.</code></pre>
+
+<p>The packet mode is chosen by <code>_packet_mode</code>:</p>
+
+<ul>
+<li><code>abstain_notice</code> when no selected evidence or answerability is not answerable.</li>
+<li><code>contradiction_aware</code> when conflicts, masking, decoys, or stale rejections matter.</li>
+<li><code>proof_lite</code> when selected evidence exists and proof context is useful.</li>
+<li>compact/default modes for simpler cases.</li>
+</ul>
+
+<p>The plugin then renders these packet objects into prompt text through <code>render_variant</code>.</p>
+
+<h2>Plugin Query Path In Detail</h2>
+
+<p>The most important plugin function is <code>query_store</code> in <code>ivy_context_memory.py</code>.</p>
+
+<p>Pseudocode:</p>
+
+<pre class="code language-python"><code>def query_store(store, query, variant=&quot;auto&quot;, top_k=5, prefilter=True):
+    if dataset missing:
+        build_store(store)
+
+    runtime_policy = load_runtime_policy(store)
+    max_prefilter_items = policy.get(&quot;max_prefilter_items&quot;, 32)
+    router_candidate_k = min(policy.get(&quot;router_candidate_k&quot;, 16), max_prefilter_items)
+
+    if prefilter:
+        subset_items, meta = select_prefilter_items(store, query, max_items=max_prefilter_items)
+        items = raw_items_to_corpus(subset_items) if subset_items else load_corpus(data)
+    else:
+        items = load_corpus(data)
+
+    router = MoMEMoCERouter(items, candidate_backend=&quot;indexed&quot;, top_k=top_k, candidate_k=router_candidate_k)
+    result = router.route(query)
+
+    if no selected IDs:
+        retry with &quot;mome context memory query: {query}&quot;
+
+    chosen_variant = auto_variant(result)
+    packet_text = render_variant(chosen_variant, case, result)
+    write packet record to store/packets
+    return packet, timings, selected IDs, proof, text</code></pre>
+
+<p>Timing fields:</p>
+
+<ul>
+<li><code>prefilter</code>: time to choose subset IDs from persisted index.</li>
+<li><code>corpus</code>: time to convert raw items into <code>CorpusItem</code> objects.</li>
+<li><code>router_init</code>: time to initialize the router.</li>
+<li><code>route</code>: actual ACCA routing time.</li>
+<li><code>render</code>: packet text rendering.</li>
+<li><code>packet_write</code>: JSON packet write.</li>
+<li><code>total</code>: full wall clock time.</li>
+</ul>
+
+<p>This is why the scoreboard separates router latency from plugin wall latency. The router can be very fast while total wall time is dominated by prefilter/corpus/IO.</p>
+
+<h2>Build Store And Cache</h2>
+
+<p><code>build_store</code> creates the live dataset.</p>
+
+<p>Steps:</p>
+
+<ol>
+<li>Initialize the store folders.</li>
+<li>Load source roots from <code>state.json</code>.</li>
+<li>Compute a source fingerprint using file size, mtime, source roots, extensions, max file count, and notes hash.</li>
+<li>If fingerprint matches and dataset/index exist, return a cache hit.</li>
+<li>Otherwise, ingest source roots through <code>cached_ingest</code>.</li>
+<li>Convert notes from <code>notes.jsonl</code> through <code>note_to_corpus_item</code>.</li>
+<li>Write the live ACCA dataset.</li>
+<li>Build the query index.</li>
+<li>Save the build cache and update <code>state.last_build</code>.</li>
+</ol>
+
+<p>There are two caches:</p>
+
+<ul>
+<li>Build fingerprint cache: skips whole rebuilds when source roots and notes are unchanged.</li>
+<li>Per-file chunk cache: skips re-chunking unchanged files during ingest.</li>
+</ul>
+
+<p>The cache key includes file size and nanosecond mtime. This is pragmatic and fast, but a future more exact cache could include content hashes for files whose mtime behavior is suspect.</p>
+
+<h2>Prefilter Index Details</h2>
+
+<p>The persisted query index is intentionally simple.</p>
+
+<p><code>build_query_index</code> writes:</p>
+
+<pre class="code language-json"><code>{
+  &quot;schema_version&quot;: &quot;ivy_context_memory.query_index.v0.1&quot;,
+  &quot;items&quot;: 123,
+  &quot;tokens&quot;: 456,
+  &quot;docs&quot;: {&quot;item_id&quot;: {...}},
+  &quot;postings&quot;: {&quot;token&quot;: [&quot;item_id&quot;, &quot;...&quot;]},
+  &quot;token_df&quot;: {&quot;token&quot;: 3}
+}</code></pre>
+
+<p><code>select_prefilter_items</code>:</p>
+
+<ol>
+<li>Loads the index.</li>
+<li>Tokenizes the query plus a fixed context phrase: <code>mome moce acca context memory</code>.</li>
+<li>For each token, finds posting IDs.</li>
+<li>Adds a weight based on how rare the token is.</li>
+<li>Applies feature bonuses:</li>
+</ol>
+<p>- <code>agent_note</code> boost;</p>
+<p>- checkpoint match boost;</p>
+<p>- checkpoint mismatch penalty for agent notes;</p>
+<p>- source-code penalty for non-code queries.</p>
+<ol>
+<li>Sorts by score, match count, authority, and text length.</li>
+<li>Keeps the top <code>max_prefilter_items</code>.</li>
+</ol>
+
+<p>Why add the fixed context phrase?</p>
+
+<p>It biases retrieval toward the memory-system corpus vocabulary, which helps generic user queries that omit &quot;MoME&quot;, &quot;ACCA&quot;, or &quot;context memory&quot;.</p>
+
+<p>Why feature bonuses?</p>
+
+<p>Pure lexical matching was too easy to fool. For example, a generic plugin note could answer the wrong checkpoint query. Checkpoint-specific feature handling fixes that class of error.</p>
+
+<h2>Notes And The Write Barrier</h2>
+
+<p><code>remember</code> is the explicit write path for durable memory.</p>
+
+<p>A note has:</p>
+
+<ul>
+<li>text;</li>
+<li>source path;</li>
+<li>tags;</li>
+<li>authority;</li>
+<li>staleness;</li>
+<li>supersedes;</li>
+<li>conflicts_with.</li>
+</ul>
+
+<p><code>SECRET_RE</code> rejects obvious secret-like text before it becomes a note. <code>note_to_corpus_item</code> also marks notes as <code>secret_like</code> if secret terms appear.</p>
+
+<p>Notes become corpus records with:</p>
+
+<ul>
+<li><code>source_family</code> default <code>doc_memory</code>;</li>
+<li><code>authority</code> default <code>medium</code>;</li>
+<li><code>tags</code> always including <code>agent_note</code>;</li>
+<li><code>staleness</code> default <code>current</code>;</li>
+<li><code>exposure_policy</code> <code>forbidden</code> if secret-like, otherwise <code>frontier_ok</code>;</li>
+<li>provenance pointing back to the note source path.</li>
+</ul>
+
+<p>The design rule:</p>
+
+<blockquote>Only verified, durable, non-secret, non-private results should be remembered.</blockquote>
+
+<p>Do not remember raw transcripts, speculative plans, credentials, private contents, or unverified claims.</p>
+
+<h2>Session Ingest And Memory Deltas</h2>
+
+<p>Session ingest turns raw agent history into compact memory.</p>
+
+<p><code>normalize_session</code> accepts records/messages/events. Each record gets:</p>
+
+<ul>
+<li>index;</li>
+<li>event type;</li>
+<li>role;</li>
+<li>redacted text;</li>
+<li>created timestamp;</li>
+<li>optional tool/command/path/status/passed/commit/files/tags.</li>
+</ul>
+
+<p><code>derive_memory_deltas</code> scans records and keeps only durable categories:</p>
+
+<table>
+<thead><tr><th>Delta Type</th><th>Trigger</th></tr></thead>
+<tbody>
+<tr><td><code>decision</code></td><td>event_type decision/design_decision or text starts with <code>Decision:</code></td></tr>
+<tr><td><code>failure</code></td><td>event_type failure/error or text starts with <code>Failure:</code></td></tr>
+<tr><td><code>test_result</code></td><td>event_type test/test_result or text mentions passed/failed</td></tr>
+<tr><td><code>outcome</code></td><td>event_type outcome/final/summary</td></tr>
+<tr><td><code>preference</code></td><td>text contains prefer/always/never</td></tr>
+<tr><td><code>command</code></td><td>tool/command event with a command field</td></tr>
+</tbody></table>
+
+<p>Secret-like text is skipped. Each delta gets:</p>
+
+<ul>
+<li>deterministic-ish ID;</li>
+<li>source session ID;</li>
+<li>delta type;</li>
+<li>redacted text;</li>
+<li>source path back into sessions JSON;</li>
+<li>tags;</li>
+<li>authority;</li>
+<li>task;</li>
+<li>timestamp.</li>
+</ul>
+
+<p>Then <code>remember_delta_notes</code> converts deltas into notes without rebuilding every time. Batch ingest calls <code>ingest_session(..., build=False)</code> repeatedly, then one final <code>build_store</code>.</p>
+
+<p>This is the mechanism behind the &quot;1000 records -&gt; 3 deltas&quot; result.</p>
+
+<h2>Agent Hooks</h2>
+
+<p><code>agent_hook</code> is the agent lifecycle API.</p>
+
+<p>Hooks:</p>
+
+<table>
+<thead><tr><th>Hook</th><th>Behavior</th></tr></thead>
+<tbody>
+<tr><td><code>before_task</code></td><td>Query memory and return packet v2 for planning.</td></tr>
+<tr><td><code>before_edit</code></td><td>Query memory and return packet v2 before editing.</td></tr>
+<tr><td><code>after_test</code></td><td>Ingest test result payload as memory candidate.</td></tr>
+<tr><td><code>after_task</code></td><td>Ingest durable task outcome payload as memory candidate.</td></tr>
+<tr><td><code>remember</code></td><td>Explicitly remember a verified note.</td></tr>
+<tr><td><code>supersede</code></td><td>Record that a note supersedes older evidence.</td></tr>
+</tbody></table>
+
+<p><code>context_packet_v2</code> wraps <code>query_store</code> and returns:</p>
+
+<ul>
+<li>schema version;</li>
+<li>hook name;</li>
+<li>query;</li>
+<li>agent memory policy;</li>
+<li>packet mode/text/selected IDs/decision/answerability/route proof;</li>
+<li>timings;</li>
+<li>packet path.</li>
+</ul>
+
+<p>The policy says memory is lower precedence than current instructions and repo state. This matters because an agent should never use memory to override the current task.</p>
+
+<h2>HTTP And MCP Interfaces</h2>
+
+<p>The same plugin capabilities are exposed through CLI, HTTP, and MCP.</p>
+
+<p>HTTP uses <code>ThreadingHTTPServer</code> and <code>ApiHandler</code>.</p>
+
+<p>Important endpoints:</p>
+
+<ul>
+<li><code>GET /status</code></li>
+<li><code>POST /query</code></li>
+<li><code>POST /warm</code></li>
+<li><code>POST /remember</code></li>
+<li><code>POST /agent/hook</code></li>
+<li><code>POST /session/ingest</code></li>
+<li><code>POST /session/batch-ingest</code></li>
+<li><code>POST /freshness</code></li>
+<li><code>POST /agent/doctor</code></li>
+</ul>
+
+<p>MCP exposes tools such as:</p>
+
+<ul>
+<li><code>ivy_memory_query</code></li>
+<li><code>ivy_memory_remember</code></li>
+<li><code>ivy_memory_session_ingest</code></li>
+<li><code>ivy_memory_session_batch_ingest</code></li>
+<li><code>ivy_memory_agent_hook</code></li>
+<li><code>ivy_memory_freshness_scan</code></li>
+<li><code>ivy_memory_agent_doctor</code></li>
+<li><code>ivy_memory_ingest</code></li>
+<li><code>ivy_memory_build</code></li>
+<li><code>ivy_memory_warm</code></li>
+<li><code>ivy_memory_status</code></li>
+</ul>
+
+<p>MCP also exposes resources:</p>
+
+<ul>
+<li><code>ivy-memory://status</code></li>
+<li><code>ivy-memory://latest-packet</code></li>
+<li><code>ivy-memory://track-record</code></li>
+</ul>
+
+<p>And prompts:</p>
+
+<ul>
+<li><code>query_ivy_memory_before_task</code></li>
+<li><code>remember_verified_milestone</code></li>
+</ul>
+
+<p>Why MCP matters:</p>
+
+<p>It lets an agent discover and call the memory sidecar as a native tool instead of shelling out manually.</p>
+
+<h2>Freshness And Doctor Checks</h2>
+
+<p>Two operational tools make long-running use safer.</p>
+
+<p><code>source_freshness_scan</code>:</p>
+
+<ul>
+<li>loads source roots from state;</li>
+<li>reads <code>state.last_build.at</code>;</li>
+<li>walks source files;</li>
+<li>skips generated dirs and unsupported extensions;</li>
+<li>reports files modified after the last build;</li>
+<li>returns <code>fresh: true/false</code>.</li>
+</ul>
+
+<p>This does not prove semantic freshness. It is an operational tripwire: &quot;sources changed after memory was built.&quot;</p>
+
+<p><code>agent_memory_doctor</code> checks:</p>
+
+<ul>
+<li>store initialized;</li>
+<li>dataset exists;</li>
+<li>index exists;</li>
+<li>lifecycle hooks are available;</li>
+<li>required MCP tools exist;</li>
+<li>secret write barrier is enabled.</li>
+</ul>
+
+<p>Doctor output is designed for agent startup. It answers: &quot;Is this sidecar ready enough to trust as advisory memory?&quot;</p>
+
+<h2>Evaluation Methodology</h2>
+
+<p>The project deliberately moved through stronger evaluation layers.</p>
+
+<p>Layer 1: Recall-only retrieval.</p>
+
+<ul>
+<li>Early benchmarks could pass if required evidence appeared anywhere.</li>
+<li>This was too forgiving.</li>
+</ul>
+
+<p>Layer 2: Required-only precision and forbidden hits.</p>
+
+<ul>
+<li>The system must retrieve required evidence.</li>
+<li>It must avoid forbidden/decoy/stale extra evidence.</li>
+</ul>
+
+<p>Layer 3: Route proof and packet schema validation.</p>
+
+<ul>
+<li>The artifacts must be valid JSON.</li>
+<li>Selected/rejected evidence must be explainable.</li>
+</ul>
+
+<p>Layer 4: Latency gates.</p>
+
+<ul>
+<li>Routing must remain interactive.</li>
+<li>Later gates measure full plugin wall time, not only router time.</li>
+</ul>
+
+<p>Layer 5: Ablations.</p>
+
+<ul>
+<li>Disable exact anchors.</li>
+<li>Use paraphrases.</li>
+<li>Remove source evidence.</li>
+<li>Add negative controls.</li>
+</ul>
+
+<p>Layer 6: Answer-level A/B.</p>
+
+<ul>
+<li>Compare no-memory final answers against packet-memory final answers.</li>
+<li>The CP96-CP97 targeted result was packet-v2 memory 3/3 vs no-memory 0/3.</li>
+</ul>
+
+<p>Layer 7: Agent lifecycle drills.</p>
+
+<ul>
+<li>Session ingest.</li>
+<li>Hooks.</li>
+<li>Batch ingest.</li>
+<li>Freshness scan.</li>
+<li>Long-session drill.</li>
+<li>Doctor.</li>
+</ul>
+
+<p>This methodology is the main reason the results are more credible than &quot;we built a RAG demo.&quot;</p>
+
+<h2>Important Tests To Read</h2>
+
+<p>Read tests as documentation.</p>
+
+<p>Suggested order:</p>
+
+<table>
+<thead><tr><th>Test File</th><th>What It Teaches</th></tr></thead>
+<tbody>
+<tr><td><code>tests/test_context_stress_contract.py</code></td><td>Core dataset and route artifact contracts</td></tr>
+<tr><td><code>tests/test_cp7_cp9_contract.py</code></td><td>Ivy-real and Rust/index backend expectations</td></tr>
+<tr><td><code>tests/test_cp26_cp28_contract.py</code></td><td>External ingestion and plugin birth</td></tr>
+<tr><td><code>tests/test_ivy_context_memory_plugin.py</code></td><td>Plugin store, query, remember, MCP, warm, benchmark assumptions</td></tr>
+<tr><td><code>tests/test_agent_memory_burn_in.py</code></td><td>Agent lifecycle burn-in</td></tr>
+<tr><td><code>tests/test_agent_memory_cp93_cp102.py</code></td><td>Adapter, answer A/B, batch ingest, freshness, doctor</td></tr>
+<tr><td><code>tests/test_context_memory_daemon_smoke.py</code></td><td>Persistent daemon path</td></tr>
+</tbody></table>
+
+<p>How to read a test:</p>
+
+<ol>
+<li>Find the fixture store/dataset.</li>
+<li>Find what memory records are seeded.</li>
+<li>Find the query.</li>
+<li>Find required selected IDs.</li>
+<li>Find forbidden IDs or abstention expectation.</li>
+<li>Find latency and wall-time assertions.</li>
+<li>Compare the test&#x27;s expectation with the route proof fields.</li>
+</ol>
+
+<p>When a future change fails tests, inspect whether it broke recall, precision, abstention, conflict handling, safety, or latency.</p>
+
+<h2>Debugging A Bad Query</h2>
+
+<p>When a query returns the wrong packet, debug in this order.</p>
+
+<ol>
+<li>Check whether the store is built:</li>
+</ol>
+
+<pre class="code language-powershell"><code>python .\plugins\ivy-context-memory\scripts\ivy_context_memory.py status
+python .\plugins\ivy-context-memory\scripts\ivy_context_memory.py agent-doctor</code></pre>
+
+<ol>
+<li>Query with JSON output, not only text:</li>
+</ol>
+
+<pre class="code language-powershell"><code>python .\plugins\ivy-context-memory\scripts\ivy_context_memory.py query --query &quot;&lt;query&gt;&quot;</code></pre>
+
+<ol>
+<li>Inspect:</li>
+</ol>
+
+<ul>
+<li><code>selected_ids</code>;</li>
+<li><code>decision</code>;</li>
+<li><code>answerability</code>;</li>
+<li><code>prefilter.top_ids</code>;</li>
+<li><code>timings_ms</code>;</li>
+<li><code>route_proof.selected_evidence</code>;</li>
+<li><code>route_proof.rejected_evidence</code>;</li>
+<li><code>route_proof.conflict_pairs</code>;</li>
+<li><code>packet_path</code>.</li>
+</ul>
+
+<ol>
+<li>If the right item is not in prefilter top IDs:</li>
+</ol>
+
+<ul>
+<li>improve tags;</li>
+<li>improve source family;</li>
+<li>add checkpoint-specific terms;</li>
+<li>adjust prefilter feature policy;</li>
+<li>rebuild the index.</li>
+</ul>
+
+<ol>
+<li>If the right item is in candidates but rejected:</li>
+</ol>
+
+<ul>
+<li>check authority;</li>
+<li>check staleness;</li>
+<li>check exposure policy;</li>
+<li>check taint labels;</li>
+<li>check whether the query explicitly asks about stale/decoy/conflict evidence.</li>
+</ul>
+
+<ol>
+<li>If selected evidence is correct but final answer is wrong:</li>
+</ol>
+
+<ul>
+<li>improve packet rendering;</li>
+<li>add answer-level tests;</li>
+<li>make the model cite selected IDs;</li>
+<li>shorten or clarify packet text.</li>
+</ul>
+
+<h2>How To Add A New Memory Capability</h2>
+
+<p>Use this checklist for future checkpoints.</p>
+
+<ol>
+<li>Define the behavior in plain English.</li>
+</ol>
+
+<p>Example:</p>
+
+<pre class="code language-text"><code>The sidecar should abstain when the source required for an external fact is removed.</code></pre>
+
+<ol>
+<li>Add or seed corpus evidence.</li>
+</ol>
+
+<ul>
+<li>Add source docs.</li>
+<li>Add notes.</li>
+<li>Add external corpus items.</li>
+<li>Add stale/decoy/conflict counterparts if relevant.</li>
+</ul>
+
+<ol>
+<li>Add an eval case.</li>
+</ol>
+
+<ul>
+<li>required IDs;</li>
+<li>forbidden IDs;</li>
+<li>must abstain;</li>
+<li>conflict requirement;</li>
+<li>safety requirement;</li>
+<li>latency budget.</li>
+</ul>
+
+<ol>
+<li>Run the current route and inspect the proof.</li>
+</ol>
+
+<ol>
+<li>Change the smallest relevant layer:</li>
+</ol>
+
+<ul>
+<li>ingestion if evidence is missing;</li>
+<li>prefilter if candidate not found;</li>
+<li>scoring if candidate is under-ranked;</li>
+<li>selection/gate if candidate is found but not admissible;</li>
+<li>packet renderer if final answer needs better wording;</li>
+<li>tests/gates if the behavior needs permanence.</li>
+</ul>
+
+<ol>
+<li>Commit with docs.</li>
+</ol>
+
+<ol>
+<li>Add the result to the scoreboard or track record.</li>
+</ol>
+
+<p>This is the &quot;Karpathy-style autoresearch&quot; loop in practical form: make a hypothesis, build a small test, inspect failure, make a minimal change, verify, record the result.</p>
+
+<h2>Concepts You Should Know</h2>
+
+<p>BM25:</p>
+
+<p>A sparse lexical ranking formula. It rewards rare query terms and normalizes for document length. IVY uses a BM25-ish part, but not BM25 alone.</p>
+
+<p>Inverted index:</p>
+
+<p>A map from token to documents containing that token. Used to avoid scanning the whole corpus.</p>
+
+<p>Authority:</p>
+
+<p>A record&#x27;s right to support a claim. Source code and safety policy outrank informal notes. Decoys have negative authority unless the query asks about false claims.</p>
+
+<p>Staleness:</p>
+
+<p>Whether a record is current or old. Latest/current queries should prefer current evidence and reject stale evidence unless comparison is requested.</p>
+
+<p>Provenance:</p>
+
+<p>Where evidence came from. Includes path, hash, generator, record key, sometimes line numbers.</p>
+
+<p>Taint:</p>
+
+<p>A warning label attached to evidence: secret-like, private path, benchmark claim, stale claim, source code path, policy memory.</p>
+
+<p>Exposure policy:</p>
+
+<p>Whether text can enter a model-facing packet. Some records can be known to the system but masked from the model.</p>
+
+<p>Abstention:</p>
+
+<p>Returning no evidence when local memory should not answer. This is a feature, not a failure.</p>
+
+<p>Route proof:</p>
+
+<p>The audit trail explaining routing, selection, rejection, conflicts, budgets, and latency.</p>
+
+<p>Packet:</p>
+
+<p>The compact context sent to the model. It is evidence, not final prose.</p>
+
+<h2>What You Personally Need To Learn Next</h2>
+
+<p>Since you gave the architecture idea but not the code details, study in this order:</p>
+
+<p>Day 1: Understand the objects.</p>
+
+<ul>
+<li>Read <code>CorpusItem</code>.</li>
+<li>Read <code>RouteResult</code>.</li>
+<li>Read <code>note_to_corpus_item</code>.</li>
+<li>Read <code>context_packet_v2</code>.</li>
+<li>Draw the data shape by hand.</li>
+</ul>
+
+<p>Day 2: Understand retrieval.</p>
+
+<ul>
+<li>Read <code>tokenize</code>.</li>
+<li>Read <code>build_query_index</code>.</li>
+<li>Read <code>select_prefilter_items</code>.</li>
+<li>Read <code>CorpusIndex.candidates</code>.</li>
+<li>Run a query and inspect <code>prefilter.top_ids</code>.</li>
+</ul>
+
+<p>Day 3: Understand routing.</p>
+
+<ul>
+<li>Read <code>MoMEMoCERouter.route</code>.</li>
+<li>Read <code>_score_item</code>.</li>
+<li>Read <code>_select_evidence</code>.</li>
+<li>Run one query and inspect score parts.</li>
+</ul>
+
+<p>Day 4: Understand proof/packet.</p>
+
+<ul>
+<li>Read <code>_route_proof</code>.</li>
+<li>Read <code>_frontier_packet</code>.</li>
+<li>Read <code>render_variant</code>.</li>
+<li>Compare route proof JSON to packet text.</li>
+</ul>
+
+<p>Day 5: Understand memory writes.</p>
+
+<ul>
+<li>Read <code>remember</code>.</li>
+<li>Read <code>derive_memory_deltas</code>.</li>
+<li>Read <code>ingest_session_batch</code>.</li>
+<li>Run the long-session drill.</li>
+</ul>
+
+<p>Day 6: Understand tests.</p>
+
+<ul>
+<li>Read plugin tests.</li>
+<li>Read answer A/B script.</li>
+<li>Read regression gate.</li>
+<li>Make one tiny eval case yourself.</li>
+</ul>
+
+<p>Day 7: Change one thing.</p>
+
+<ul>
+<li>Add a new negative control.</li>
+<li>Add a new source-removal case.</li>
+<li>Add one packet rendering variant.</li>
+<li>Measure whether quality and latency stayed good.</li>
+</ul>
+</main>
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({ startOnLoad: true, securityLevel: 'strict', theme: 'neutral' });
+</script>
+</body>
+</html>

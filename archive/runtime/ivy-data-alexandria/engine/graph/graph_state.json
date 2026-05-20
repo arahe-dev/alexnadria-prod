@@ -1,0 +1,430 @@
+{
+  "nodes": {
+    "node_engine": {
+      "id": "node_engine",
+      "kind": "idea",
+      "label": "NeuRecall Engine",
+      "summary": "",
+      "tags": [],
+      "refs": [
+        {
+          "type": "memory",
+          "id": "prd_doc_1b30bdf904e4",
+          "route_id": "route_1778932211610_d3a3a508eb"
+        },
+        {
+          "type": "memory",
+          "id": "build_summary_f10ebaa44a17"
+        }
+      ],
+      "provenance": {
+        "created_by": "agent",
+        "created_at": "2026-05-16T11:16:53Z",
+        "event_id": null
+      },
+      "deleted": false
+    },
+    "node_renderer": {
+      "id": "node_renderer",
+      "kind": "idea",
+      "label": "SVG Renderer",
+      "summary": "",
+      "tags": [],
+      "refs": [],
+      "provenance": {
+        "created_by": "agent",
+        "created_at": "2026-05-16T11:16:53Z",
+        "event_id": null
+      },
+      "deleted": false
+    },
+    "node_routes": {
+      "id": "node_routes",
+      "kind": "route_ref",
+      "label": "Alexandria Routes",
+      "summary": "",
+      "tags": [
+        "alexandria",
+        "mvp"
+      ],
+      "refs": [],
+      "provenance": {
+        "created_by": "agent",
+        "created_at": "2026-05-16T11:16:53Z",
+        "event_id": null
+      },
+      "deleted": false
+    },
+    "node_adbe96c78738": {
+      "id": "node_adbe96c78738",
+      "kind": "idea",
+      "label": "New idea",
+      "summary": "",
+      "tags": [],
+      "refs": [],
+      "provenance": {
+        "created_by": "agent",
+        "created_at": "2026-05-16T11:34:46Z",
+        "event_id": null
+      },
+      "deleted": false
+    },
+    "node_a": {
+      "id": "node_a",
+      "kind": "idea",
+      "label": "Node A",
+      "summary": "",
+      "tags": [],
+      "refs": [],
+      "provenance": {
+        "created_by": "agent",
+        "created_at": "2026-05-16T11:40:01Z",
+        "event_id": null
+      },
+      "deleted": false
+    },
+    "node_b": {
+      "id": "node_b",
+      "kind": "idea",
+      "label": "Node B",
+      "summary": "",
+      "tags": [],
+      "refs": [],
+      "provenance": {
+        "created_by": "agent",
+        "created_at": "2026-05-16T11:40:01Z",
+        "event_id": null
+      },
+      "deleted": false
+    },
+    "node_6cfdac86f21c": {
+      "id": "node_6cfdac86f21c",
+      "kind": "packet",
+      "label": "NeuRecall project architecture and design decisions",
+      "summary": "NeuRecall project architecture and design decisions",
+      "tags": [
+        "packet",
+        "auto"
+      ],
+      "refs": [],
+      "provenance": {
+        "created_by": "agent",
+        "created_at": "2026-05-16T11:50:25Z",
+        "event_id": null
+      },
+      "deleted": false
+    },
+    "node_d1e76181d384": {
+      "id": "node_d1e76181d384",
+      "kind": "memory_ref",
+      "label": "Sketch-notes / Excalidraw direction",
+      "summary": "",
+      "tags": [
+        "evidence",
+        "auto"
+      ],
+      "refs": [
+        {
+          "type": "memory",
+          "id": "uploaded_pasted_text_file_b2e093f608aa"
+        }
+      ],
+      "provenance": {
+        "created_by": "agent",
+        "created_at": "2026-05-16T11:50:25Z",
+        "event_id": null
+      },
+      "deleted": false
+    },
+    "node_db6955e3cc7f": {
+      "id": "node_db6955e3cc7f",
+      "kind": "memory_ref",
+      "label": "Signal / Recall / Relay architecture",
+      "summary": "",
+      "tags": [
+        "evidence",
+        "auto"
+      ],
+      "refs": [
+        {
+          "type": "memory",
+          "id": "uploaded_pasted_text_file_bfb3da27ccfe"
+        }
+      ],
+      "provenance": {
+        "created_by": "agent",
+        "created_at": "2026-05-16T11:50:25Z",
+        "event_id": null
+      },
+      "deleted": false
+    },
+    "node_8fee03b8fb2f": {
+      "id": "node_8fee03b8fb2f",
+      "kind": "route_ref",
+      "label": "Proof: route_1778932211610_d3a3a508eb",
+      "summary": "",
+      "tags": [
+        "proof",
+        "auto"
+      ],
+      "refs": [
+        {
+          "type": "route",
+          "id": "route_1778932211610_d3a3a508eb"
+        }
+      ],
+      "provenance": {
+        "created_by": "agent",
+        "created_at": "2026-05-16T11:50:25Z",
+        "event_id": null
+      },
+      "deleted": false
+    }
+  },
+  "edges": {
+    "edge_0e4f3a213e06": {
+      "id": "edge_0e4f3a213e06",
+      "from": "node_engine",
+      "to": "node_renderer",
+      "relation": "uses",
+      "label": "",
+      "tags": [],
+      "provenance": {
+        "created_by": "agent",
+        "created_at": "2026-05-16T11:16:53Z",
+        "event_id": null
+      }
+    },
+    "edge_4bb841cec818": {
+      "id": "edge_4bb841cec818",
+      "from": "node_engine",
+      "to": "node_renderer",
+      "relation": "uses",
+      "label": "",
+      "tags": [],
+      "provenance": {
+        "created_by": "agent",
+        "created_at": "2026-05-16T11:16:53Z",
+        "event_id": null
+      }
+    },
+    "edge_c5ec904eb960": {
+      "id": "edge_c5ec904eb960",
+      "from": "node_engine",
+      "to": "node_routes",
+      "relation": "uses",
+      "label": "",
+      "tags": [],
+      "provenance": {
+        "created_by": "agent",
+        "created_at": "2026-05-16T11:16:53Z",
+        "event_id": null
+      }
+    },
+    "edge_6e1547544118": {
+      "id": "edge_6e1547544118",
+      "from": "node_engine",
+      "to": "node_renderer",
+      "relation": "relates_to",
+      "label": "",
+      "tags": [],
+      "provenance": {
+        "created_by": "agent",
+        "created_at": "2026-05-16T11:34:29Z",
+        "event_id": null
+      }
+    },
+    "edge_0446a5e7f33d": {
+      "id": "edge_0446a5e7f33d",
+      "from": "node_engine",
+      "to": "node_routes",
+      "relation": "relates_to",
+      "label": "",
+      "tags": [],
+      "provenance": {
+        "created_by": "agent",
+        "created_at": "2026-05-16T11:34:31Z",
+        "event_id": null
+      }
+    },
+    "edge_a909b8ca1728": {
+      "id": "edge_a909b8ca1728",
+      "from": "node_routes",
+      "to": "node_engine",
+      "relation": "relates_to",
+      "label": "",
+      "tags": [],
+      "provenance": {
+        "created_by": "agent",
+        "created_at": "2026-05-16T11:34:31Z",
+        "event_id": null
+      }
+    },
+    "edge_91ff300d08aa": {
+      "id": "edge_91ff300d08aa",
+      "from": "node_routes",
+      "to": "node_engine",
+      "relation": "relates_to",
+      "label": "",
+      "tags": [],
+      "provenance": {
+        "created_by": "agent",
+        "created_at": "2026-05-16T11:34:34Z",
+        "event_id": null
+      }
+    },
+    "edge_94d3dfad0003": {
+      "id": "edge_94d3dfad0003",
+      "from": "node_engine",
+      "to": "node_renderer",
+      "relation": "relates_to",
+      "label": "",
+      "tags": [],
+      "provenance": {
+        "created_by": "agent",
+        "created_at": "2026-05-16T11:34:37Z",
+        "event_id": null
+      }
+    },
+    "edge_ae91f38360da": {
+      "id": "edge_ae91f38360da",
+      "from": "node_routes",
+      "to": "node_renderer",
+      "relation": "relates_to",
+      "label": "",
+      "tags": [],
+      "provenance": {
+        "created_by": "agent",
+        "created_at": "2026-05-16T11:34:39Z",
+        "event_id": null
+      }
+    },
+    "edge_bb82e9443ce4": {
+      "id": "edge_bb82e9443ce4",
+      "from": "node_6cfdac86f21c",
+      "to": "node_d1e76181d384",
+      "relation": "relates_to",
+      "label": "",
+      "tags": [],
+      "provenance": {
+        "created_by": "agent",
+        "created_at": "2026-05-16T11:50:25Z",
+        "event_id": null
+      }
+    },
+    "edge_7ef220c567a9": {
+      "id": "edge_7ef220c567a9",
+      "from": "node_6cfdac86f21c",
+      "to": "node_db6955e3cc7f",
+      "relation": "relates_to",
+      "label": "",
+      "tags": [],
+      "provenance": {
+        "created_by": "agent",
+        "created_at": "2026-05-16T11:50:25Z",
+        "event_id": null
+      }
+    },
+    "edge_4ddeb8e37b59": {
+      "id": "edge_4ddeb8e37b59",
+      "from": "node_6cfdac86f21c",
+      "to": "node_8fee03b8fb2f",
+      "relation": "proves",
+      "label": "",
+      "tags": [],
+      "provenance": {
+        "created_by": "agent",
+        "created_at": "2026-05-16T11:50:25Z",
+        "event_id": null
+      }
+    }
+  },
+  "groups": {
+    "group_mvp": {
+      "id": "group_mvp",
+      "label": "MVP",
+      "node_ids": [
+        "node_engine",
+        "node_renderer"
+      ],
+      "collapsed": false,
+      "provenance": {
+        "created_by": "agent",
+        "created_at": "2026-05-16T11:16:53Z",
+        "event_id": null
+      }
+    },
+    "group_eec97116d606": {
+      "id": "group_eec97116d606",
+      "label": "Test Group",
+      "node_ids": [
+        "node_engine",
+        "node_renderer"
+      ],
+      "collapsed": false,
+      "provenance": {
+        "created_by": "agent",
+        "created_at": "2026-05-16T11:36:18Z",
+        "event_id": null
+      }
+    },
+    "group_test": {
+      "id": "group_test",
+      "label": "My Group",
+      "node_ids": [
+        "node_a",
+        "node_b"
+      ],
+      "collapsed": false,
+      "provenance": {
+        "created_by": "agent",
+        "created_at": "2026-05-16T11:40:01Z",
+        "event_id": null
+      }
+    }
+  },
+  "layouts": {
+    "node_engine": {
+      "x": 0,
+      "y": 0
+    },
+    "node_renderer": {
+      "x": 180,
+      "y": 0
+    },
+    "node_routes": {
+      "x": 360,
+      "y": 0
+    },
+    "node_adbe96c78738": {
+      "x": 0,
+      "y": 180
+    },
+    "node_a": {
+      "x": 180,
+      "y": 180
+    },
+    "node_b": {
+      "x": 360,
+      "y": 180
+    },
+    "node_6cfdac86f21c": {
+      "x": 0,
+      "y": 360
+    },
+    "node_d1e76181d384": {
+      "x": 180,
+      "y": 360
+    },
+    "node_db6955e3cc7f": {
+      "x": 360,
+      "y": 360
+    },
+    "node_8fee03b8fb2f": {
+      "x": 0,
+      "y": 540
+    }
+  },
+  "views": {},
+  "version": 34
+}

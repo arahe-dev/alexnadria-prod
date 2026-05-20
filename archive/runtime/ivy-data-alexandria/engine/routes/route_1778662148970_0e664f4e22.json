@@ -1,0 +1,167 @@
+{
+  "service_version": "d_acca.dogfood_hooks.v0.1",
+  "route_id": "route_1778662148970_0e664f4e22",
+  "strategy": "helper-lazy",
+  "decision": "context_packet_ready",
+  "confidence": 0.9,
+  "selected_ids": [
+    "codex_neuron_map_workbench_9323024db719",
+    "codex_neuron_map_build_7b55a162afea"
+  ],
+  "latency_ms": 5.742,
+  "packet": {
+    "packet_version": "d_acca.dogfood_context_packet.v0.1",
+    "role": "frontier_model_context_packet",
+    "query": "Build a handoff packet for the selected Alexandria neurons.\n\nSelected neurons: Alexandria neuron map worktree started (codex_neuron_map_build_7b55a162afea); Alexandria neuron map interaction polish update (2026-05-13 13 (codex_neuron_map_workbench_8fede8c2b3dd); Alexandria neuron map workbench implementation update (2026-05-13 12 (codex_neuron_map_workbench_9323024db719); Alexandria neuron map platform plan from notebook review (codex_session_summary_bf9ba31c9494); PolarKV sidecar plan for Alexandria (chatgpt_conversation_polarquant-esque_database_planning_cdb6e00c9f67); Next core primitive (alexandria_chat_review_briefing_spec_2026_05_13_847b64db6675); Use Alexandria context before working. Mode: cleanup Worktree: C:\\ivy-wo (agent_run_1778660620519); Next core primitive (checkpoint_1778660623208)",
+    "route_id": "route_1778662148970_0e664f4e22",
+    "strategy": "helper-lazy",
+    "answerability": "answerable_with_context",
+    "instruction": "Use only admitted evidence below. If evidence is empty, answer without project memory.",
+    "evidence": [
+      {
+        "id": "codex_neuron_map_workbench_9323024db719",
+        "source_family": "workflow_trace",
+        "authority": "high",
+        "staleness": "current",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok",
+        "text_policy": "truncated_excerpt",
+        "tags": [
+          "alexandria",
+          "neuron-map",
+          "temp-frontend",
+          "portable-hooks",
+          "playwright",
+          "opencode",
+          "deepseek",
+          "agent-handoff",
+          "briefing",
+          "route-proof",
+          "codex-update",
+          "workflow_trace"
+        ],
+        "provenance": {
+          "artifact_path": "out/d_acca_dogfood/imports/import_4e11e3ccf010.jsonl",
+          "branch": "codex/alexandria-neuron-map-workbench",
+          "generator": "codex",
+          "includes_secrets": false,
+          "local_created_at_ist": "2026-05-13 12:48:04 +05:30",
+          "record_index": 0,
+          "source_hash": "9323024db719",
+          "worktree": "C:\\ivy-worktrees\\alexandria-neuron-map-workbench"
+        },
+        "conflicts_with": [],
+        "text": "Alexandria neuron map workbench implementation update (2026-05-13 12:48:04 +05:30 IST): Created separate worktree C:\\ivy-worktrees\\alexandria-neuron-map-workbench on branch codex/alexandria-neuron-map-workbench. Built a no-build temp frontend under MoME-MoCE-Exp\\alexandria_neuron_map with portable hooks exposed as window.AlexandriaNeuronMapHooks and an AlexandriaHookAdapter over the existing hook API. The UI projects existing memories into typed neurons, supports project/type filtering, search, draggable and persisted layout, manual links, paste/drop inbox classification, memory admit through /ingest, selected-neuron briefing through /packet plus /proof, route proof display, and OpenCode-style agent handoff prompt generation.  Safety/portability notes: no destructive forget/delete endpoint is exposed in hooks.js or the UI. Runtime-data rule remains C:\\ivy-data\\alexandria. Worktree/runtim..."
+      },
+      {
+        "id": "codex_neuron_map_build_7b55a162afea",
+        "source_family": "workflow_trace",
+        "authority": "high",
+        "staleness": "current",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok",
+        "text_policy": "verbatim_excerpt",
+        "tags": [
+          "alexandria",
+          "neuron-map",
+          "worktree",
+          "frontend",
+          "progress-update",
+          "alexandria_import",
+          "agent:codex",
+          "workflow_trace",
+          "conversation"
+        ],
+        "provenance": {
+          "artifact_path": "out/d_acca_dogfood/imports/import_2477935ce710.jsonl",
+          "generator": "alexandria_mcp_server",
+          "record_index": 0,
+          "source_agent": "codex",
+          "source_conversation_title": "Alexandria neuron map build progress",
+          "source_hash": "7b55a162afea"
+        },
+        "conflicts_with": [],
+        "text": "Alexandria neuron map worktree started: [2026-05-13 12:16:54  IST] Codex created a separate sibling worktree for the Alexandria neuron-map build at C:\\ivy-worktrees\\alexandria-neuron-map-workbench on branch codex/alexandria-neuron-map-workbench. Initial MVP direction is a no-build temporary frontend alexandria_neuron_map that projects existing Alexandria memories into typed neurons, supports visual selection/linking, briefing generation, note/drop ingestion, route proof inspection, and agent handoff prompt generation through portable hooks.  Why this matters: Timestamped Calcutta-time progress marker for the new neuron-map feature branch."
+      }
+    ],
+    "context_budget": {
+      "max_evidence_items": 6,
+      "selected_evidence_items": 2,
+      "frontier_packet_tokens": 168
+    },
+    "constraints": [
+      "Do not use stale, decoy, private, or rejected evidence.",
+      "Cite admitted evidence ids when using memory."
+    ]
+  },
+  "route_summary": {
+    "route_id": "route_1778662148970_0e664f4e22",
+    "proof_version": "d_acca.dogfood_route_proof.v0.1",
+    "decision": "context_packet_ready",
+    "selected_ids": [
+      "codex_neuron_map_workbench_9323024db719",
+      "codex_neuron_map_build_7b55a162afea"
+    ],
+    "latency_ms": 5.742
+  },
+  "artifact_errors": [],
+  "route_proof": {
+    "proof_version": "d_acca.dogfood_route_proof.v0.1",
+    "route_id": "route_1778662148970_0e664f4e22",
+    "strategy": "helper-lazy",
+    "query": "Build a handoff packet for the selected Alexandria neurons.\n\nSelected neurons: Alexandria neuron map worktree started (codex_neuron_map_build_7b55a162afea); Alexandria neuron map interaction polish update (2026-05-13 13 (codex_neuron_map_workbench_8fede8c2b3dd); Alexandria neuron map workbench implementation update (2026-05-13 12 (codex_neuron_map_workbench_9323024db719); Alexandria neuron map platform plan from notebook review (codex_session_summary_bf9ba31c9494); PolarKV sidecar plan for Alexandria (chatgpt_conversation_polarquant-esque_database_planning_cdb6e00c9f67); Next core primitive (alexandria_chat_review_briefing_spec_2026_05_13_847b64db6675); Use Alexandria context before working. Mode: cleanup Worktree: C:\\ivy-wo (agent_run_1778660620519); Next core primitive (checkpoint_1778660623208)",
+    "decision": "context_packet_ready",
+    "selected_ids": [
+      "codex_neuron_map_workbench_9323024db719",
+      "codex_neuron_map_build_7b55a162afea"
+    ],
+    "advice": {
+      "strategy": "helper-lazy",
+      "queries": [
+        "Alexandria neuron map workbench implementation update (2026-05-13 12:48:04 +05:30 IST): Created separate worktree C:\\ivy-worktrees\\alexandria-neuron-map-workbench on branch codex/alexandria-neuron-map-workbench. Built a",
+        "Alexandria neuron map worktree started: [2026-05-13 12:16:54  IST] Codex created a separate sibling worktree for the Alexandria neuron-map build at C:\\ivy-worktrees\\alexandria-neuron-map-workbench on branch codex/alexand"
+      ],
+      "entity_terms": [
+        "alexandria",
+        "neuron-map"
+      ],
+      "negative_constraints": [
+        "Reject stale, decoy, private, or unsupported evidence."
+      ],
+      "side_tracks": [
+        "helper_scores=codex_neuron_map_workbench_9323024db719:16.800, codex_neuron_map_build_7b55a162afea:15.150",
+        "Alias/profile helper drafted deterministic query candidates; final D-ACCA routes verify them."
+      ],
+      "latency_ms": 3.44
+    },
+    "routes": [
+      {
+        "query": "Alexandria neuron map workbench implementation update (2026-05-13 12:48:04 +05:30 IST): Created separate worktree C:\\ivy-worktrees\\alexandria-neuron-map-workbench on branch codex/alexandria-neuron-map-workbench. Built a",
+        "decision": "context_packet_ready",
+        "selected_ids": [
+          "codex_neuron_map_workbench_9323024db719"
+        ],
+        "confidence": 0.99,
+        "latency_ms": 1.334
+      },
+      {
+        "query": "Alexandria neuron map worktree started: [2026-05-13 12:16:54  IST] Codex created a separate sibling worktree for the Alexandria neuron-map build at C:\\ivy-worktrees\\alexandria-neuron-map-workbench on branch codex/alexand",
+        "decision": "context_packet_ready",
+        "selected_ids": [
+          "codex_neuron_map_build_7b55a162afea"
+        ],
+        "confidence": 0.99,
+        "latency_ms": 0.968
+      }
+    ],
+    "intent_guard_rejections": [],
+    "latency_ms": 5.742,
+    "created_at": "2026-05-13T08:49:08Z"
+  }
+}

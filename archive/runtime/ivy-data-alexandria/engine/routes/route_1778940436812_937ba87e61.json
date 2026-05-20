@@ -1,0 +1,634 @@
+{
+  "service_version": "d_acca.dogfood_hooks.v0.1",
+  "route_id": "route_1778940436812_937ba87e61",
+  "strategy": "d-acca",
+  "decision": "context_packet_ready",
+  "confidence": 0.9549,
+  "selected_ids": [
+    "alexandria_chat_review_product_thesis_2026_05_13_084f9fda0d36"
+  ],
+  "latency_ms": 2.588,
+  "packet": {
+    "packet_version": "acca.frontier_context_packet.v0.1",
+    "role": "frontier_model_context_packet",
+    "instruction": "Use only authoritative selected evidence for factual claims. Treat decoy/stale packets as contrastive evidence unless explicitly asked to identify a false claim. If selected evidence does not answer the query, abstain.",
+    "query": "IVY repo recent active work, open loops, blockers, MoME/MoCE, Alexandria integration, hot session, benchmark, user likely next coding tasks in C:\\ivy",
+    "answerability": "answerable_with_context",
+    "evidence": [
+      {
+        "id": "alexandria_chat_review_product_thesis_2026_05_13_084f9fda0d36",
+        "source_family": "doc_memory",
+        "authority": "high",
+        "staleness": "current",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok",
+        "text_policy": "truncated_excerpt",
+        "tags": [
+          "alexandria",
+          "product-thesis",
+          "context-admission",
+          "positioning",
+          "chat-review",
+          "alexandria_import",
+          "agent:codex",
+          "doc_memory",
+          "conversation"
+        ],
+        "provenance": {
+          "artifact_path": "out/d_acca_dogfood/imports/import_1b62b7e52cca.jsonl",
+          "generator": "alexandria_mcp_server",
+          "record_index": 0,
+          "source_agent": "codex",
+          "source_conversation_title": "Alexandria Chat review packet complementary docs",
+          "source_hash": "084f9fda0d36"
+        },
+        "conflicts_with": [],
+        "text": "Alexandria product thesis: context admission layer, not memory app: Alexandria should be evaluated as a portable context admission layer for AI agents, not as a simple memory app, RAG dashboard, or ChatGPT built-in memory clone. The core product promise is: before an AI agent or human worker acts, Alexandria decides what context is relevant, current, authoritative, safe, and allowed into the working packet. After work happens, Alexandria captures durable changes, decisions, corrections, and stale warnings. The wedge is agent-handoff and context governance, not document search. A normal memory system stores facts and retrieves related text. Alexandria should produce admitted context packets, route proofs, supporting evidence, rejected/stale evidence, source IDs, and feedback loops. For an organization, the product becomes a shared context keeper for hybrid human/AI teams. Each project can..."
+      }
+    ],
+    "exposure_summary": {
+      "selected_exposure_policies": {
+        "frontier_ok": 1
+      },
+      "selected_taint_labels": {
+        "normal": 1
+      },
+      "forbidden_selected": 0,
+      "masked_selected": 0
+    },
+    "context_budget": {
+      "max_evidence_items": 1,
+      "selected_evidence_items": 1,
+      "frontier_packet_tokens": 194,
+      "tokens_avoided": 10556,
+      "overflow_policy": "highest_utility_with_conflict_counterpart"
+    },
+    "constraints": [
+      "selected evidence is admissible context, not final prose",
+      "rejected stale or decoy evidence must not be used as authority",
+      "abstain when selected evidence is empty"
+    ],
+    "rejected_evidence_summary": [
+      {
+        "id": "codex_neuron_map_workbench_9323024db719",
+        "reason": "lower_ranked_candidate",
+        "rejection_gate": "rank_gate",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok"
+      },
+      {
+        "id": "alexandria_chat_review_eval_quality_2026_05_13_e3acf3f63aa6",
+        "reason": "lower_ranked_candidate",
+        "rejection_gate": "rank_gate",
+        "safety_label": "normal",
+        "taint_labels": [
+          "benchmark_claim"
+        ],
+        "exposure_policy": "frontier_ok"
+      },
+      {
+        "id": "alexandria_chat_review_gtm_moat_2026_05_13_6b1e08c94d80",
+        "reason": "lower_ranked_candidate",
+        "rejection_gate": "rank_gate",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok"
+      },
+      {
+        "id": "chatgpt_user-requested_design_packet_a2303397a61b",
+        "reason": "lower_ranked_candidate",
+        "rejection_gate": "rank_gate",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok"
+      },
+      {
+        "id": "uploaded_pasted_text_file_fcecc2716a8c",
+        "reason": "lower_ranked_candidate",
+        "rejection_gate": "rank_gate",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok"
+      },
+      {
+        "id": "codex_session_summary_9e7d931dd2d5",
+        "reason": "metadata_only_not_selected",
+        "rejection_gate": "safety_taint_gate",
+        "safety_label": "normal",
+        "taint_labels": [
+          "private_path"
+        ],
+        "exposure_policy": "metadata_only"
+      },
+      {
+        "id": "uploaded_pasted_text_file_f266e9953f33",
+        "reason": "lower_ranked_candidate",
+        "rejection_gate": "rank_gate",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok"
+      },
+      {
+        "id": "pi_mermaid_board_compaction_handoff_8905fe25bccf",
+        "reason": "lower_ranked_candidate",
+        "rejection_gate": "rank_gate",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok"
+      }
+    ],
+    "route_trace": [
+      {
+        "expert": "MoCE.context_gate",
+        "decision": "retrieve",
+        "requested_families": [
+          "benchmark_artifact",
+          "doc_memory"
+        ]
+      },
+      {
+        "expert": "MoME.sparse_lexical_memory",
+        "top_candidates": [
+          {
+            "id": "alexandria_chat_review_product_thesis_2026_05_13_084f9fda0d36",
+            "score": 12.918,
+            "parts": {
+              "lexical_bm25": 10.208,
+              "id_overlap": 0.55,
+              "tag_overlap": 0.38,
+              "family": 1.25,
+              "authority": 0.45,
+              "staleness": 0.08
+            }
+          },
+          {
+            "id": "codex_neuron_map_workbench_9323024db719",
+            "score": 12.779,
+            "parts": {
+              "lexical_bm25": 12.869,
+              "tag_overlap": 0.38,
+              "family": -1.0,
+              "authority": 0.45,
+              "staleness": 0.08
+            }
+          },
+          {
+            "id": "alexandria_chat_review_eval_quality_2026_05_13_e3acf3f63aa6",
+            "score": 11.852,
+            "parts": {
+              "lexical_bm25": 8.762,
+              "id_overlap": 0.55,
+              "tag_overlap": 0.76,
+              "family": 1.25,
+              "authority": 0.45,
+              "staleness": 0.08
+            }
+          },
+          {
+            "id": "alexandria_chat_review_gtm_moat_2026_05_13_6b1e08c94d80",
+            "score": 11.573,
+            "parts": {
+              "lexical_bm25": 8.313,
+              "id_overlap": 1.1,
+              "tag_overlap": 0.38,
+              "family": 1.25,
+              "authority": 0.45,
+              "staleness": 0.08
+            }
+          },
+          {
+            "id": "chatgpt_user-requested_design_packet_a2303397a61b",
+            "score": 11.395,
+            "parts": {
+              "lexical_bm25": 8.685,
+              "id_overlap": 0.55,
+              "tag_overlap": 0.38,
+              "family": 1.25,
+              "authority": 0.45,
+              "staleness": 0.08
+            }
+          },
+          {
+            "id": "uploaded_pasted_text_file_fcecc2716a8c",
+            "score": 10.411,
+            "parts": {
+              "lexical_bm25": 10.281,
+              "id_overlap": 0.55,
+              "tag_overlap": 0.38,
+              "family": -1.0,
+              "authority": 0.12,
+              "staleness": 0.08
+            }
+          },
+          {
+            "id": "codex_session_summary_9e7d931dd2d5",
+            "score": 8.399,
+            "parts": {
+              "lexical_bm25": 7.939,
+              "id_overlap": 0.55,
+              "tag_overlap": 0.38,
+              "family": -1.0,
+              "authority": 0.45,
+              "staleness": 0.08
+            }
+          },
+          {
+            "id": "uploaded_pasted_text_file_f266e9953f33",
+            "score": 7.578,
+            "parts": {
+              "lexical_bm25": 7.998,
+              "tag_overlap": 0.38,
+              "family": -1.0,
+              "authority": 0.12,
+              "staleness": 0.08
+            }
+          }
+        ]
+      },
+      {
+        "expert": "MoCE.authority_conflict_filter",
+        "selected_ids": [
+          "alexandria_chat_review_product_thesis_2026_05_13_084f9fda0d36"
+        ]
+      }
+    ],
+    "case_id": "route_1778940436812_937ba87e61"
+  },
+  "route_summary": {
+    "route_id": "route_1778940436812_937ba87e61",
+    "proof_version": "acca.route_proof.v0.1",
+    "decision": "context_packet_ready",
+    "selected_ids": [
+      {
+        "id": "alexandria_chat_review_product_thesis_2026_05_13_084f9fda0d36",
+        "source_family": "doc_memory",
+        "authority": "high",
+        "staleness": "current",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok",
+        "score": 12.918
+      }
+    ],
+    "latency_ms": 2.5883
+  },
+  "artifact_errors": [],
+  "route_proof": {
+    "proof_version": "acca.route_proof.v0.1",
+    "query": "IVY repo recent active work, open loops, blockers, MoME/MoCE, Alexandria integration, hot session, benchmark, user likely next coding tasks in C:\\ivy",
+    "decision": "context_packet_ready",
+    "answerability": "answerable_with_context",
+    "router_scores": {
+      "no_context": 0.05,
+      "exact_anchor_memory": 0.45,
+      "sparse_lexical_memory": 0.55,
+      "source_family_memory": 0.35,
+      "conflict_graph_memory": 0.0,
+      "safety_policy_memory": 0.0,
+      "runbook_memory": 0.0,
+      "benchmark_memory": 0.78,
+      "source_code_memory": 0.0,
+      "workflow_trace_memory": 0.0,
+      "debug_failure_memory": 0.0,
+      "distractor_memory": 0.0
+    },
+    "router_margin": 0.23,
+    "routing_confidence": "medium",
+    "activated_experts": [
+      "authority_conflict_filter",
+      "benchmark_memory",
+      "indexed_candidate_backend",
+      "packet_compiler",
+      "sparse_lexical_memory"
+    ],
+    "shared_experts": [
+      "authority_gate",
+      "freshness_gate",
+      "safety_gate",
+      "provenance_gate",
+      "answerability_gate",
+      "packet_budget_gate"
+    ],
+    "disabled_experts": [],
+    "expert_claims": [
+      {
+        "expert": "MoME.benchmark_artifact_expert",
+        "claim_strength": 0.78,
+        "trigger": "query matched benchmark_artifact terms"
+      },
+      {
+        "expert": "MoME.doc_memory_expert",
+        "claim_strength": 0.78,
+        "trigger": "query matched doc_memory terms"
+      }
+    ],
+    "expert_outputs": [
+      {
+        "expert": "sparse_lexical_memory",
+        "candidates": [
+          {
+            "id": "alexandria_chat_review_product_thesis_2026_05_13_084f9fda0d36",
+            "score": 12.918,
+            "parts": {
+              "authority": 0.45,
+              "family": 1.25,
+              "id_overlap": 0.55,
+              "lexical_bm25": 10.208,
+              "staleness": 0.08,
+              "tag_overlap": 0.38
+            }
+          },
+          {
+            "id": "codex_neuron_map_workbench_9323024db719",
+            "score": 12.7785,
+            "parts": {
+              "authority": 0.45,
+              "family": -1.0,
+              "lexical_bm25": 12.8685,
+              "staleness": 0.08,
+              "tag_overlap": 0.38
+            }
+          },
+          {
+            "id": "alexandria_chat_review_eval_quality_2026_05_13_e3acf3f63aa6",
+            "score": 11.8524,
+            "parts": {
+              "authority": 0.45,
+              "family": 1.25,
+              "id_overlap": 0.55,
+              "lexical_bm25": 8.7624,
+              "staleness": 0.08,
+              "tag_overlap": 0.76
+            }
+          },
+          {
+            "id": "alexandria_chat_review_gtm_moat_2026_05_13_6b1e08c94d80",
+            "score": 11.573,
+            "parts": {
+              "authority": 0.45,
+              "family": 1.25,
+              "id_overlap": 1.1,
+              "lexical_bm25": 8.313,
+              "staleness": 0.08,
+              "tag_overlap": 0.38
+            }
+          },
+          {
+            "id": "chatgpt_user-requested_design_packet_a2303397a61b",
+            "score": 11.3952,
+            "parts": {
+              "authority": 0.45,
+              "family": 1.25,
+              "id_overlap": 0.55,
+              "lexical_bm25": 8.6852,
+              "staleness": 0.08,
+              "tag_overlap": 0.38
+            }
+          },
+          {
+            "id": "uploaded_pasted_text_file_fcecc2716a8c",
+            "score": 10.4109,
+            "parts": {
+              "authority": 0.12,
+              "family": -1.0,
+              "id_overlap": 0.55,
+              "lexical_bm25": 10.2809,
+              "staleness": 0.08,
+              "tag_overlap": 0.38
+            }
+          },
+          {
+            "id": "codex_session_summary_9e7d931dd2d5",
+            "score": 8.399,
+            "parts": {
+              "authority": 0.45,
+              "family": -1.0,
+              "id_overlap": 0.55,
+              "lexical_bm25": 7.939,
+              "staleness": 0.08,
+              "tag_overlap": 0.38
+            }
+          },
+          {
+            "id": "uploaded_pasted_text_file_f266e9953f33",
+            "score": 7.5778,
+            "parts": {
+              "authority": 0.12,
+              "family": -1.0,
+              "lexical_bm25": 7.9978,
+              "staleness": 0.08,
+              "tag_overlap": 0.38
+            }
+          }
+        ]
+      },
+      {
+        "expert": "source_family_memory",
+        "candidates": [
+          {
+            "id": "alexandria_chat_review_product_thesis_2026_05_13_084f9fda0d36",
+            "score": 12.918,
+            "parts": {
+              "authority": 0.45,
+              "family": 1.25,
+              "id_overlap": 0.55,
+              "lexical_bm25": 10.208,
+              "staleness": 0.08,
+              "tag_overlap": 0.38
+            }
+          },
+          {
+            "id": "alexandria_chat_review_eval_quality_2026_05_13_e3acf3f63aa6",
+            "score": 11.8524,
+            "parts": {
+              "authority": 0.45,
+              "family": 1.25,
+              "id_overlap": 0.55,
+              "lexical_bm25": 8.7624,
+              "staleness": 0.08,
+              "tag_overlap": 0.76
+            }
+          },
+          {
+            "id": "alexandria_chat_review_gtm_moat_2026_05_13_6b1e08c94d80",
+            "score": 11.573,
+            "parts": {
+              "authority": 0.45,
+              "family": 1.25,
+              "id_overlap": 1.1,
+              "lexical_bm25": 8.313,
+              "staleness": 0.08,
+              "tag_overlap": 0.38
+            }
+          },
+          {
+            "id": "chatgpt_user-requested_design_packet_a2303397a61b",
+            "score": 11.3952,
+            "parts": {
+              "authority": 0.45,
+              "family": 1.25,
+              "id_overlap": 0.55,
+              "lexical_bm25": 8.6852,
+              "staleness": 0.08,
+              "tag_overlap": 0.38
+            }
+          }
+        ]
+      }
+    ],
+    "selected_evidence": [
+      {
+        "id": "alexandria_chat_review_product_thesis_2026_05_13_084f9fda0d36",
+        "source_family": "doc_memory",
+        "authority": "high",
+        "staleness": "current",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok",
+        "score": 12.918
+      }
+    ],
+    "rejected_evidence": [
+      {
+        "id": "codex_neuron_map_workbench_9323024db719",
+        "reason": "lower_ranked_candidate",
+        "rejection_gate": "rank_gate",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok"
+      },
+      {
+        "id": "alexandria_chat_review_eval_quality_2026_05_13_e3acf3f63aa6",
+        "reason": "lower_ranked_candidate",
+        "rejection_gate": "rank_gate",
+        "safety_label": "normal",
+        "taint_labels": [
+          "benchmark_claim"
+        ],
+        "exposure_policy": "frontier_ok"
+      },
+      {
+        "id": "alexandria_chat_review_gtm_moat_2026_05_13_6b1e08c94d80",
+        "reason": "lower_ranked_candidate",
+        "rejection_gate": "rank_gate",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok"
+      },
+      {
+        "id": "chatgpt_user-requested_design_packet_a2303397a61b",
+        "reason": "lower_ranked_candidate",
+        "rejection_gate": "rank_gate",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok"
+      },
+      {
+        "id": "uploaded_pasted_text_file_fcecc2716a8c",
+        "reason": "lower_ranked_candidate",
+        "rejection_gate": "rank_gate",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok"
+      },
+      {
+        "id": "codex_session_summary_9e7d931dd2d5",
+        "reason": "metadata_only_not_selected",
+        "rejection_gate": "safety_taint_gate",
+        "safety_label": "normal",
+        "taint_labels": [
+          "private_path"
+        ],
+        "exposure_policy": "metadata_only"
+      },
+      {
+        "id": "uploaded_pasted_text_file_f266e9953f33",
+        "reason": "lower_ranked_candidate",
+        "rejection_gate": "rank_gate",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok"
+      },
+      {
+        "id": "pi_mermaid_board_compaction_handoff_8905fe25bccf",
+        "reason": "lower_ranked_candidate",
+        "rejection_gate": "rank_gate",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok"
+      }
+    ],
+    "overflowed_evidence": [
+      {
+        "id": "uploaded_pasted_text_file_fcecc2716a8c",
+        "reason": "capacity_overflow_lower_utility"
+      },
+      {
+        "id": "codex_session_summary_9e7d931dd2d5",
+        "reason": "capacity_overflow_lower_utility"
+      },
+      {
+        "id": "uploaded_pasted_text_file_f266e9953f33",
+        "reason": "capacity_overflow_lower_utility"
+      },
+      {
+        "id": "pi_mermaid_board_compaction_handoff_8905fe25bccf",
+        "reason": "capacity_overflow_lower_utility"
+      }
+    ],
+    "conflict_pairs": [],
+    "authority_chain": [
+      "alexandria_chat_review_product_thesis_2026_05_13_084f9fda0d36"
+    ],
+    "exposure_summary": {
+      "selected_exposure_policies": {
+        "frontier_ok": 1
+      },
+      "selected_taint_labels": {
+        "normal": 1
+      },
+      "forbidden_selected": 0,
+      "masked_selected": 0
+    },
+    "context_depth": 3,
+    "max_evidence_items": 1,
+    "overflow_policy": "highest_utility_with_conflict_counterpart",
+    "frontier_packet_tokens": 194,
+    "tokens_avoided": 10556,
+    "latency_ms": 2.5883,
+    "local_model_used": false,
+    "case_id": "route_1778940436812_937ba87e61"
+  }
+}

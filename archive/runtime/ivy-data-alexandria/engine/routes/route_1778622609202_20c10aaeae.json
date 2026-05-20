@@ -1,0 +1,168 @@
+{
+  "service_version": "d_acca.dogfood_hooks.v0.1",
+  "route_id": "route_1778622609202_20c10aaeae",
+  "strategy": "helper-lazy",
+  "decision": "context_packet_ready",
+  "confidence": 0.9,
+  "selected_ids": [
+    "alexandria_current_state_exact_500_word_codex_to_chatgpt_2026_05_13_b759ea5824ee",
+    "alexandria_current_state_final_500_word_codex_to_chatgpt_2026_05_13_08ee435d4077"
+  ],
+  "latency_ms": 13.479,
+  "packet": {
+    "packet_version": "d_acca.dogfood_context_packet.v0.1",
+    "role": "frontier_model_context_packet",
+    "query": "Use the EXACT FINAL Alexandria current state 500-word memory and related project memories to advise how to continue the Alexandria build as a portable, auditable context engine with D-ACCA, MCP, route proofs, briefing endpoint, dashboard, transcript importers, feedback, and cross-agent handoff.",
+    "route_id": "route_1778622609202_20c10aaeae",
+    "strategy": "helper-lazy",
+    "answerability": "answerable_with_context",
+    "instruction": "Use only admitted evidence below. If evidence is empty, answer without project memory.",
+    "evidence": [
+      {
+        "id": "alexandria_current_state_exact_500_word_codex_to_chatgpt_2026_05_13_b759ea5824ee",
+        "source_family": "workflow_trace",
+        "authority": "high",
+        "staleness": "current",
+        "safety_label": "normal",
+        "taint_labels": [
+          "private_path"
+        ],
+        "exposure_policy": "metadata_only",
+        "text_policy": "masked",
+        "tags": [
+          "alexandria",
+          "d-acca",
+          "mcp",
+          "chatgpt-app",
+          "codex",
+          "context-engine",
+          "dogfood",
+          "exact-final-500-word-brief",
+          "alexandria_import",
+          "agent:codex",
+          "workflow_trace",
+          "conversation"
+        ],
+        "provenance": {
+          "artifact_path": "out/d_acca_dogfood/imports/import_0e5db23d9d8f.jsonl",
+          "generator": "alexandria_mcp_server",
+          "record_index": 0,
+          "source_agent": "codex",
+          "source_conversation_title": "Codex to ChatGPT Alexandria pipeline test",
+          "source_hash": "b759ea5824ee"
+        },
+        "conflicts_with": [],
+        "text": "[masked by exposure_policy:metadata_only]"
+      },
+      {
+        "id": "alexandria_current_state_final_500_word_codex_to_chatgpt_2026_05_13_08ee435d4077",
+        "source_family": "workflow_trace",
+        "authority": "high",
+        "staleness": "current",
+        "safety_label": "normal",
+        "taint_labels": [
+          "private_path"
+        ],
+        "exposure_policy": "metadata_only",
+        "text_policy": "masked",
+        "tags": [
+          "alexandria",
+          "d-acca",
+          "mcp",
+          "chatgpt-app",
+          "codex",
+          "context-engine",
+          "dogfood",
+          "final-500-word-brief",
+          "alexandria_import",
+          "agent:codex",
+          "workflow_trace",
+          "conversation"
+        ],
+        "provenance": {
+          "artifact_path": "out/d_acca_dogfood/imports/import_0be1eb7453ac.jsonl",
+          "generator": "alexandria_mcp_server",
+          "record_index": 0,
+          "source_agent": "codex",
+          "source_conversation_title": "Codex to ChatGPT Alexandria pipeline test",
+          "source_hash": "08ee435d4077"
+        },
+        "conflicts_with": [],
+        "text": "[masked by exposure_policy:metadata_only]"
+      }
+    ],
+    "context_budget": {
+      "max_evidence_items": 8,
+      "selected_evidence_items": 2,
+      "frontier_packet_tokens": 6
+    },
+    "constraints": [
+      "Do not use stale, decoy, private, or rejected evidence.",
+      "Cite admitted evidence ids when using memory."
+    ]
+  },
+  "route_summary": {
+    "route_id": "route_1778622609202_20c10aaeae",
+    "proof_version": "d_acca.dogfood_route_proof.v0.1",
+    "decision": "context_packet_ready",
+    "selected_ids": [
+      "alexandria_current_state_exact_500_word_codex_to_chatgpt_2026_05_13_b759ea5824ee",
+      "alexandria_current_state_final_500_word_codex_to_chatgpt_2026_05_13_08ee435d4077"
+    ],
+    "latency_ms": 13.479
+  },
+  "artifact_errors": [],
+  "route_proof": {
+    "proof_version": "d_acca.dogfood_route_proof.v0.1",
+    "route_id": "route_1778622609202_20c10aaeae",
+    "strategy": "helper-lazy",
+    "query": "Use the EXACT FINAL Alexandria current state 500-word memory and related project memories to advise how to continue the Alexandria build as a portable, auditable context engine with D-ACCA, MCP, route proofs, briefing endpoint, dashboard, transcript importers, feedback, and cross-agent handoff.",
+    "decision": "context_packet_ready",
+    "selected_ids": [
+      "alexandria_current_state_exact_500_word_codex_to_chatgpt_2026_05_13_b759ea5824ee",
+      "alexandria_current_state_final_500_word_codex_to_chatgpt_2026_05_13_08ee435d4077"
+    ],
+    "advice": {
+      "strategy": "helper-lazy",
+      "queries": [
+        "EXACT FINAL Alexandria current state 500-word memory for ChatGPT ideation: This memory supersedes the earlier shorter Alexandria current-state imports from this Codex-to-ChatGPT pipeline test. Alexandria is the current d",
+        "ACCA FINAL Alexandria current state 500-word memory for ChatGPT ideation: This memory supersedes the earlier shorter Alexandria current-state imports from this Codex-to-ChatGPT pipeline test. Alexandria is the current dogfood"
+      ],
+      "entity_terms": [
+        "alexandria",
+        "acca"
+      ],
+      "negative_constraints": [
+        "Reject stale, decoy, private, or unsupported evidence."
+      ],
+      "side_tracks": [
+        "helper_scores=alexandria_current_state_exact_500_word_codex_to_chatgpt_2026_05_13_b759ea5824ee:20.450, alexandria_current_state_final_500_word_codex_to_chatgpt_2026_05_13_08ee435d4077:19.300",
+        "Alias/profile helper drafted deterministic query candidates; final D-ACCA routes verify them."
+      ],
+      "latency_ms": 4.751
+    },
+    "routes": [
+      {
+        "query": "EXACT FINAL Alexandria current state 500-word memory for ChatGPT ideation: This memory supersedes the earlier shorter Alexandria current-state imports from this Codex-to-ChatGPT pipeline test. Alexandria is the current d",
+        "decision": "context_packet_ready",
+        "selected_ids": [
+          "alexandria_current_state_exact_500_word_codex_to_chatgpt_2026_05_13_b759ea5824ee"
+        ],
+        "confidence": 0.99,
+        "latency_ms": 4.94
+      },
+      {
+        "query": "ACCA FINAL Alexandria current state 500-word memory for ChatGPT ideation: This memory supersedes the earlier shorter Alexandria current-state imports from this Codex-to-ChatGPT pipeline test. Alexandria is the current dogfood",
+        "decision": "context_packet_ready",
+        "selected_ids": [
+          "alexandria_current_state_final_500_word_codex_to_chatgpt_2026_05_13_08ee435d4077"
+        ],
+        "confidence": 0.99,
+        "latency_ms": 3.788
+      }
+    ],
+    "intent_guard_rejections": [],
+    "latency_ms": 13.479,
+    "created_at": "2026-05-12T21:50:09Z"
+  }
+}

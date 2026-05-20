@@ -1,0 +1,162 @@
+{
+  "service_version": "d_acca.dogfood_hooks.v0.1",
+  "route_id": "route_1779137347394_e018ecba81",
+  "strategy": "helper-lazy",
+  "decision": "context_packet_ready",
+  "confidence": 0.9,
+  "selected_ids": [
+    "uploaded_pasted_text_file_d78ef2b803b3",
+    "uploaded_pasted_text_file_fcecc2716a8c"
+  ],
+  "latency_ms": 45.312,
+  "packet": {
+    "packet_version": "d_acca.dogfood_context_packet.v0.1",
+    "role": "frontier_model_context_packet",
+    "query": "Recent durable memories relevant to the local project C:\\Users\\arahe\\OneDrive\\Documents\\Playground or ipaship-app-reviewer, plus the user's active Codex usage style and current open loops. Focus on memories from the last 2 weeks.",
+    "route_id": "route_1779137347394_e018ecba81",
+    "strategy": "helper-lazy",
+    "answerability": "answerable_with_context",
+    "instruction": "Use only admitted evidence below. If evidence is empty, answer without project memory.",
+    "evidence": [
+      {
+        "id": "uploaded_pasted_text_file_d78ef2b803b3",
+        "source_family": "workflow_trace",
+        "authority": "medium",
+        "staleness": "current",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok",
+        "text_policy": "verbatim_excerpt",
+        "tags": [
+          "usage-limits",
+          "cost-efficiency",
+          "codex",
+          "quota",
+          "tool-selection",
+          "alexandria_import",
+          "agent:chatgpt",
+          "workflow_trace",
+          "conversation",
+          "alexandria"
+        ],
+        "provenance": {
+          "artifact_path": "out/d_acca_dogfood/imports/import_34e10d1a6892.jsonl",
+          "generator": "alexandria_mcp_server",
+          "record_index": 4,
+          "source_agent": "chatgpt",
+          "source_conversation_title": "Imported user memory bundle from pasted text",
+          "source_hash": "d78ef2b803b3"
+        },
+        "conflicts_with": [],
+        "text": "Token/usage economics and Codex conservation strategy: The user is highly sensitive to AI usage limits and cost efficiency. They use a paid ChatGPT/Codex-style plan, monitor weekly and rolling-window usage closely, and want to avoid burning high-value Codex quota on brainstorming, broad architecture exploration, routine file edits, and low-value shell execution. They want lower-cost tools to absorb commodity execution and compare tool value using model quality, token volume, harness reliability, API openness, coding usefulness, and cost per useful output. Practical preference: use the strongest executor only where its reliability and agency justify the quota cost."
+      },
+      {
+        "id": "uploaded_pasted_text_file_fcecc2716a8c",
+        "source_family": "workflow_trace",
+        "authority": "medium",
+        "staleness": "current",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok",
+        "text_policy": "verbatim_excerpt",
+        "tags": [
+          "ai-harness",
+          "workflow",
+          "codex",
+          "opencode",
+          "piqwen",
+          "acceptance-gates",
+          "alexandria_import",
+          "agent:chatgpt",
+          "workflow_trace",
+          "conversation",
+          "alexandria"
+        ],
+        "provenance": {
+          "artifact_path": "out/d_acca_dogfood/imports/import_34e10d1a6892.jsonl",
+          "generator": "alexandria_mcp_server",
+          "record_index": 3,
+          "source_agent": "chatgpt",
+          "source_conversation_title": "Imported user memory bundle from pasted text",
+          "source_hash": "fcecc2716a8c"
+        },
+        "conflicts_with": [],
+        "text": "AI harness division-of-labor model: The user is building a personal workflow where different AI tools have different roles: ChatGPT/assistant for planning, architecture, critique, prompt design, and strategy; Codex-style harness for mid-to-high-value coding execution; OpenCode or similar harness for lower-value execution, 'Charlie work,' and isolated tasks; PiQwen/local Qwen for microtasks, local verification, and bounded experiments; design/front-end model tools for polish after functionality is verified. They strongly prefer one phase at a time, explicit acceptance gates, clear file lists, build/test verification, commits after verified batches, no mega-plan dumped into an agent all at once, and small batches often around ≤15 files."
+      }
+    ],
+    "context_budget": {
+      "max_evidence_items": 5,
+      "selected_evidence_items": 2,
+      "frontier_packet_tokens": 193
+    },
+    "constraints": [
+      "Do not use stale, decoy, private, or rejected evidence.",
+      "Cite admitted evidence ids when using memory."
+    ]
+  },
+  "route_summary": {
+    "route_id": "route_1779137347394_e018ecba81",
+    "proof_version": "d_acca.dogfood_route_proof.v0.1",
+    "decision": "context_packet_ready",
+    "selected_ids": [
+      "uploaded_pasted_text_file_d78ef2b803b3",
+      "uploaded_pasted_text_file_fcecc2716a8c"
+    ],
+    "latency_ms": 45.312
+  },
+  "artifact_errors": [],
+  "route_proof": {
+    "proof_version": "d_acca.dogfood_route_proof.v0.1",
+    "route_id": "route_1779137347394_e018ecba81",
+    "strategy": "helper-lazy",
+    "query": "Recent durable memories relevant to the local project C:\\Users\\arahe\\OneDrive\\Documents\\Playground or ipaship-app-reviewer, plus the user's active Codex usage style and current open loops. Focus on memories from the last 2 weeks.",
+    "decision": "context_packet_ready",
+    "selected_ids": [
+      "uploaded_pasted_text_file_d78ef2b803b3",
+      "uploaded_pasted_text_file_fcecc2716a8c"
+    ],
+    "advice": {
+      "strategy": "helper-lazy",
+      "queries": [
+        "ACCA Token/usage economics and Codex conservation strategy: The user is highly sensitive to AI usage limits and cost efficiency. They use a paid ChatGPT/Codex-style plan, monitor weekly and rolling-window usage closely, and w",
+        "AI harness division-of-labor model: The user is building a personal workflow where different AI tools have different roles: ChatGPT/assistant for planning, architecture, critique, prompt design, and strategy; Codex-style"
+      ],
+      "entity_terms": [],
+      "negative_constraints": [
+        "Reject stale, decoy, private, or unsupported evidence."
+      ],
+      "side_tracks": [
+        "helper_scores=uploaded_pasted_text_file_d78ef2b803b3:10.550, uploaded_pasted_text_file_fcecc2716a8c:10.300",
+        "Alias/profile helper drafted deterministic query candidates; final D-ACCA routes verify them."
+      ],
+      "latency_ms": 36.897
+    },
+    "routes": [
+      {
+        "query": "ACCA Token/usage economics and Codex conservation strategy: The user is highly sensitive to AI usage limits and cost efficiency. They use a paid ChatGPT/Codex-style plan, monitor weekly and rolling-window usage closely, and w",
+        "decision": "context_packet_ready",
+        "selected_ids": [
+          "uploaded_pasted_text_file_d78ef2b803b3"
+        ],
+        "confidence": 0.99,
+        "latency_ms": 4.951
+      },
+      {
+        "query": "AI harness division-of-labor model: The user is building a personal workflow where different AI tools have different roles: ChatGPT/assistant for planning, architecture, critique, prompt design, and strategy; Codex-style",
+        "decision": "context_packet_ready",
+        "selected_ids": [
+          "uploaded_pasted_text_file_fcecc2716a8c"
+        ],
+        "confidence": 0.99,
+        "latency_ms": 3.464
+      }
+    ],
+    "intent_guard_rejections": [],
+    "latency_ms": 45.312,
+    "created_at": "2026-05-18T20:49:07Z"
+  }
+}

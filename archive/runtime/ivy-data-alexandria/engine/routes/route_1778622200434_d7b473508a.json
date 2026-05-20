@@ -1,0 +1,164 @@
+{
+  "service_version": "d_acca.dogfood_hooks.v0.1",
+  "route_id": "route_1778622200434_d7b473508a",
+  "strategy": "helper-lazy",
+  "decision": "context_packet_ready",
+  "confidence": 0.9,
+  "selected_ids": [
+    "alexandria_current_state_codex_to_chatgpt_2026_05_13_a287fd7d0427",
+    "uploaded_pasted_text_file_77aada480b95"
+  ],
+  "latency_ms": 2.245,
+  "packet": {
+    "packet_version": "d_acca.dogfood_context_packet.v0.1",
+    "role": "frontier_model_context_packet",
+    "query": "Alexandria current state Codex to ChatGPT pipeline ideas context engine MCP D-ACCA briefing",
+    "route_id": "route_1778622200434_d7b473508a",
+    "strategy": "helper-lazy",
+    "answerability": "answerable_with_context",
+    "instruction": "Use only admitted evidence below. If evidence is empty, answer without project memory.",
+    "evidence": [
+      {
+        "id": "alexandria_current_state_codex_to_chatgpt_2026_05_13_a287fd7d0427",
+        "source_family": "workflow_trace",
+        "authority": "high",
+        "staleness": "current",
+        "safety_label": "normal",
+        "taint_labels": [
+          "private_path"
+        ],
+        "exposure_policy": "metadata_only",
+        "text_policy": "masked",
+        "tags": [
+          "alexandria",
+          "d-acca",
+          "mcp",
+          "chatgpt-app",
+          "codex",
+          "context-engine",
+          "dogfood",
+          "alexandria_import",
+          "agent:codex",
+          "workflow_trace",
+          "conversation"
+        ],
+        "provenance": {
+          "artifact_path": "out/d_acca_dogfood/imports/import_5cd84b90edb0.jsonl",
+          "generator": "alexandria_mcp_server",
+          "record_index": 0,
+          "source_agent": "codex",
+          "source_conversation_title": "Codex to ChatGPT Alexandria pipeline test",
+          "source_hash": "a287fd7d0427"
+        },
+        "conflicts_with": [],
+        "text": "[masked by exposure_policy:metadata_only]"
+      },
+      {
+        "id": "uploaded_pasted_text_file_77aada480b95",
+        "source_family": "workflow_trace",
+        "authority": "medium",
+        "staleness": "current",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok",
+        "text_policy": "verbatim_excerpt",
+        "tags": [
+          "acca",
+          "d-acca",
+          "ivy",
+          "context-admission-control",
+          "memory-routing",
+          "rag",
+          "research",
+          "alexandria_import",
+          "agent:chatgpt",
+          "workflow_trace",
+          "conversation",
+          "alexandria"
+        ],
+        "provenance": {
+          "artifact_path": "out/d_acca_dogfood/imports/import_34e10d1a6892.jsonl",
+          "generator": "alexandria_mcp_server",
+          "record_index": 7,
+          "source_agent": "chatgpt",
+          "source_conversation_title": "Imported user memory bundle from pasted text",
+          "source_hash": "77aada480b95"
+        },
+        "conflicts_with": [],
+        "text": "IVY / ACCA / context admission control research direction: A major recurring technical theme for the user is ACCA / D-ACCA / IVY-style context admission control. Their preferred framing is that ACCA is not retrieval; it is context admission control. Retrieval asks 'What text seems related?' while ACCA asks 'What evidence is current, authoritative, safe, compact, and allowed into the model prompt?' Important components discussed include route-proof artifacts, librarian harnesses, black-box packet generation, schema-based evidence packets, stale warnings, confidence/source signals, strict eval formats, admission gates, compact context packets, and source-backed memory routing. The user sees this as a stronger research/product wedge than generic RAG."
+      }
+    ],
+    "context_budget": {
+      "max_evidence_items": 5,
+      "selected_evidence_items": 2,
+      "frontier_packet_tokens": 107
+    },
+    "constraints": [
+      "Do not use stale, decoy, private, or rejected evidence.",
+      "Cite admitted evidence ids when using memory."
+    ]
+  },
+  "route_summary": {
+    "route_id": "route_1778622200434_d7b473508a",
+    "proof_version": "d_acca.dogfood_route_proof.v0.1",
+    "decision": "context_packet_ready",
+    "selected_ids": [
+      "alexandria_current_state_codex_to_chatgpt_2026_05_13_a287fd7d0427",
+      "uploaded_pasted_text_file_77aada480b95"
+    ],
+    "latency_ms": 2.245
+  },
+  "artifact_errors": [],
+  "route_proof": {
+    "proof_version": "d_acca.dogfood_route_proof.v0.1",
+    "route_id": "route_1778622200434_d7b473508a",
+    "strategy": "helper-lazy",
+    "query": "Alexandria current state Codex to ChatGPT pipeline ideas context engine MCP D-ACCA briefing",
+    "decision": "context_packet_ready",
+    "selected_ids": [
+      "alexandria_current_state_codex_to_chatgpt_2026_05_13_a287fd7d0427",
+      "uploaded_pasted_text_file_77aada480b95"
+    ],
+    "advice": {
+      "strategy": "helper-lazy",
+      "queries": [
+        "Alexandria current state for ChatGPT ideation: Alexandria is the current dogfood layer around the IVY MoME/MoCE and D-ACCA work. Its purpose is not to be a normal RAG search box or a clone of ChatGPT built-in memory. The",
+        "IVY / ACCA / context admission control research direction: A major recurring technical theme for the user is ACCA / D-ACCA / IVY-style context admission control. Their preferred framing is that ACCA is not retrieval; it"
+      ],
+      "entity_terms": [],
+      "negative_constraints": [
+        "Reject stale, decoy, private, or unsupported evidence."
+      ],
+      "side_tracks": [
+        "helper_scores=alexandria_current_state_codex_to_chatgpt_2026_05_13_a287fd7d0427:21.150, uploaded_pasted_text_file_77aada480b95:13.450",
+        "Alias/profile helper drafted deterministic query candidates; final D-ACCA routes verify them."
+      ],
+      "latency_ms": 1.034
+    },
+    "routes": [
+      {
+        "query": "Alexandria current state for ChatGPT ideation: Alexandria is the current dogfood layer around the IVY MoME/MoCE and D-ACCA work. Its purpose is not to be a normal RAG search box or a clone of ChatGPT built-in memory. The",
+        "decision": "context_packet_ready",
+        "selected_ids": [
+          "alexandria_current_state_codex_to_chatgpt_2026_05_13_a287fd7d0427"
+        ],
+        "confidence": 0.99,
+        "latency_ms": 0.429
+      },
+      {
+        "query": "IVY / ACCA / context admission control research direction: A major recurring technical theme for the user is ACCA / D-ACCA / IVY-style context admission control. Their preferred framing is that ACCA is not retrieval; it",
+        "decision": "context_packet_ready",
+        "selected_ids": [
+          "uploaded_pasted_text_file_77aada480b95"
+        ],
+        "confidence": 0.99,
+        "latency_ms": 0.781
+      }
+    ],
+    "intent_guard_rejections": [],
+    "latency_ms": 2.245,
+    "created_at": "2026-05-12T21:43:20Z"
+  }
+}

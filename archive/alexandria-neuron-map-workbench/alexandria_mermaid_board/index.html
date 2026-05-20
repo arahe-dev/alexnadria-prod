@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Alexandria Mermaid Control Board</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">Alexandria · Mermaid language board</p>
+      <h1 id="boardTitle">Alexandria Mermaid Control Board</h1>
+    </div>
+    <div class="topbar-actions">
+      <button id="focusCanvasButton">Focus canvas</button>
+      <span id="backendStatus" class="status-pill busy">Booting</span>
+      <span id="renderStatus" class="status-pill busy">Loading Mermaid</span>
+    </div>
+  </header>
+
+  <main class="shell">
+    <aside class="left-panel panel">
+      <section class="panel-section compact">
+        <label>Rust harness</label>
+        <input id="backendBaseInput" class="input" placeholder="http://127.0.0.1:8791" />
+        <div class="button-row">
+          <button id="loadBackendButton">Load</button>
+          <button id="saveBackendButton" class="primary">Save</button>
+        </div>
+        <label class="inline-check"><input id="autoSaveInput" type="checkbox" /> Autosave board changes</label>
+        <div class="button-row wrap-row">
+          <button id="snapshotButton">Snapshot</button>
+          <button id="loadSnapshotsButton">List snapshots</button>
+        </div>
+        <select id="snapshotSelect" class="input"></select>
+        <button id="loadSnapshotButton" class="full">Load selected snapshot</button>
+        <input id="boardTitleInput" class="input" placeholder="Board title" />
+        <div class="two-col">
+          <select id="boardDirectionInput" class="input">
+            <option value="LR">Left → right</option>
+            <option value="TB">Top ↓ bottom</option>
+            <option value="TD">Top ↓ down</option>
+            <option value="RL">Right → left</option>
+            <option value="BT">Bottom ↑ top</option>
+          </select>
+          <button id="updateBoardSettingsButton">Apply</button>
+        </div>
+      </section>
+
+      <section class="panel-section source-section">
+        <div class="section-title-row">
+          <h2>Mermaid source</h2>
+          <span>canonical</span>
+        </div>
+        <textarea id="sourceEditor" spellcheck="false" aria-label="Mermaid source editor"></textarea>
+        <div class="button-row">
+          <button id="applySourceButton" class="primary">Apply source</button>
+          <button id="formatSourceButton">Regenerate</button>
+          <button id="copySourceButton">Copy</button>
+        </div>
+      </section>
+
+      <section class="panel-section ops-section">
+        <div class="section-title-row">
+          <h2>AI + agent ops</h2>
+          <span>DeepSeek v4 Flash</span>
+        </div>
+        <textarea id="aiInstructionInput" class="small-textarea" spellcheck="true" placeholder="Tell the board agent what to improve. Example: simplify this board into clusters and add edges for the next action.">Propose a small useful patch that improves the board for Alexandria context-admission work. Prefer adding or updating cluster/task nodes; do not delete anything.</textarea>
+        <div class="button-row">
+          <button id="aiHealthButton">AI health</button>
+          <button id="aiProposeButton" class="primary">Propose ops</button>
+        </div>
+        <textarea id="opsEditor" spellcheck="false" placeholder='{"ops":[{"op":"add_node","node":{"id":"x","label":"New node","type":"task"}}]}'></textarea>
+        <div class="button-row wrap-row">
+          <button id="sampleOpsButton">Sample</button>
+          <button id="loadQueuedOpsButton">Load queue</button>
+          <button id="previewOpsButton">Preview</button>
+          <button id="applyOpsButton" class="primary">Apply ops</button>
+        </div>
+        <div id="opsPreview" class="ops-preview">Preview proposed ops before applying.</div>
+      </section>
+    </aside>
+
+    <section class="center-panel panel">
+      <div class="canvas-toolbar">
+        <div>
+          <h2>Control board</h2>
+          <p>Rendered from Mermaid. Click nodes to inspect; edit source or apply graph ops to mutate.</p>
+        </div>
+        <div class="canvas-controls">
+          <label class="view-mode-label">View mode
+            <select id="viewModeSelect" class="input"></select>
+          </label>
+          <div class="find-row">
+            <input id="boardSearchInput" class="input" placeholder="Find node" />
+            <button id="boardSearchButton">Find</button>
+          </div>
+          <div class="button-row wrap-row mini-actions">
+            <button id="undoButton">Undo</button>
+            <button id="redoButton">Redo</button>
+            <button id="copyViewSourceButton">Copy view</button>
+            <button id="exportSvgButton">Export SVG</button>
+          </div>
+          <div class="button-row wrap-row mini-actions">
+            <button id="zoomOutButton">−</button>
+            <span id="zoomLabel" class="zoom-label">100%</span>
+            <button id="zoomInButton">+</button>
+            <button id="zoomResetButton">Reset</button>
+            <button id="zoomFitButton">Fit</button>
+          </div>
+        </div>
+        <div id="validationBox" class="validation ok">Validating...</div>
+      </div>
+      <div id="mermaidCanvas" class="mermaid-canvas" aria-live="polite"></div>
+    </section>
+
+    <aside class="right-panel panel">
+      <section class="panel-section">
+        <div class="section-title-row">
+          <h2>Inspector</h2>
+          <span id="selectionMeta">No selection</span>
+        </div>
+        <h3 id="selectionTitle">No selection</h3>
+        <div id="selectionContext" class="selection-context">Select a node to see neighbors.</div>
+        <label>Label</label>
+        <input id="nodeLabelInput" class="input" />
+        <div class="two-col">
+          <label>Type<select id="nodeTypeInput" class="input"></select></label>
+          <label>Status<select id="nodeStatusInput" class="input"></select></label>
+        </div>
+        <label>Source / route id</label>
+        <input id="nodeSourceInput" class="input" placeholder="memory id or route_..." />
+        <label>Edge relation<select id="edgeInspectorRelationInput" class="input"></select></label>
+        <label>Summary / edge JSON</label>
+        <textarea id="nodeSummaryInput" class="small-textarea"></textarea>
+        <div class="button-row wrap-row">
+          <button id="updateNodeButton" class="primary">Update selected</button>
+          <button id="duplicateSelectedButton">Duplicate</button>
+          <button id="deleteSelectedButton" class="danger">Delete</button>
+        </div>
+      </section>
+
+      <section class="panel-section quick-status-section">
+        <div class="section-title-row"><h2>Quick status</h2><span>selected item</span></div>
+        <div class="button-row wrap-row">
+          <button data-quick-status="active">Active</button>
+          <button data-quick-status="running">Running</button>
+          <button data-quick-status="blocked">Blocked</button>
+          <button data-quick-status="done">Done</button>
+          <button data-quick-status="stale">Stale</button>
+        </div>
+      </section>
+
+      <section class="panel-section">
+        <div class="section-title-row"><h2>Add memory / neuron</h2><span>human edit</span></div>
+        <input id="addNodeLabel" class="input" placeholder="Node label" />
+        <div class="two-col">
+          <select id="addNodeType" class="input"></select>
+          <select id="addNodeStatus" class="input"></select>
+        </div>
+        <textarea id="addNodeSummary" class="small-textarea" placeholder="Summary / memory body / neuron note"></textarea>
+        <input id="addNodeTags" class="input" placeholder="tags: alexandria, idea, next" />
+        <input id="addNodeGroup" class="input" placeholder="optional group id/label" />
+        <div class="button-row wrap-row">
+          <button data-quick-node-type="memory">Memory</button>
+          <button data-quick-node-type="task">Task</button>
+          <button data-quick-node-type="agent_run">Agent run</button>
+          <button data-quick-node-type="checkpoint">Checkpoint</button>
+        </div>
+        <button id="addNodeButton" class="full">Add memory / neuron</button>
+      </section>
+
+      <section class="panel-section">
+        <div class="section-title-row"><h2>Add edge</h2><span>relation</span></div>
+        <select id="edgeFromInput" class="input"></select>
+        <select id="edgeToInput" class="input"></select>
+        <select id="edgeRelationInput" class="input"></select>
+        <input id="edgeLabelInput" class="input" placeholder="Optional label" />
+        <button id="addEdgeButton" class="full">Add edge</button>
+      </section>
+
+      <section class="panel-section">
+        <div class="section-title-row"><h2>Groups</h2><span>clusters</span></div>
+        <input id="groupLabelInput" class="input" placeholder="Group selected as ..." />
+        <button id="addGroupButton" class="full">Create / move selected to group</button>
+      </section>
+
+      <section class="panel-section">
+        <div class="section-title-row"><h2>Alexandria</h2><span>context hooks</span></div>
+        <input id="alexandriaApiInput" class="input" placeholder="http://127.0.0.1:8767" />
+        <input id="searchInput" class="input" placeholder="Search memories" value="Alexandria Recall Mermaid context board" />
+        <div class="button-row wrap-row">
+          <button id="searchButton">Search</button>
+          <button id="recentMemoriesButton">Recent</button>
+          <button id="importSearchButton" class="primary">Import</button>
+          <button id="fetchProofButton">Fetch proof</button>
+          <button id="ingestSelectedButton">Ingest selected</button>
+        </div>
+        <textarea id="briefingQuery" class="small-textarea" placeholder="Optional briefing query from selected/context nodes"></textarea>
+        <button id="briefingButton" class="full primary">Generate briefing node</button>
+        <div id="proofBox" class="proof-box">Route proofs and ingest results appear here.</div>
+        <div id="searchResults" class="search-results"></div>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="bottom-dock">
+    <section>
+      <h2>Nodes</h2>
+      <div id="nodeList" class="list-strip"></div>
+    </section>
+    <section>
+      <h2>Edges</h2>
+      <div id="edgeList" class="list-strip"></div>
+    </section>
+    <section>
+      <h2>Event log</h2>
+      <div id="eventLog" class="event-log"></div>
+    </section>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

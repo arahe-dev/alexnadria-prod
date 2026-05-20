@@ -1,0 +1,167 @@
+{
+  "service_version": "d_acca.dogfood_hooks.v0.1",
+  "route_id": "route_1778651173028_0741b353bb",
+  "strategy": "helper-lazy",
+  "decision": "context_packet_ready",
+  "confidence": 0.9,
+  "selected_ids": [
+    "chatgpt_conversation_polarquant-esque_database_planning_cdb6e00c9f67",
+    "uploaded_pasted_text_file_77aada480b95"
+  ],
+  "latency_ms": 6.482,
+  "packet": {
+    "packet_version": "d_acca.dogfood_context_packet.v0.1",
+    "role": "frontier_model_context_packet",
+    "query": "PolarKV expected speed line storage candidate-index compression first not guaranteed latency speedup 4.2x 1.27x 14% faster KIVI",
+    "route_id": "route_1778651173028_0741b353bb",
+    "strategy": "helper-lazy",
+    "answerability": "answerable_with_context",
+    "instruction": "Use only admitted evidence below. If evidence is empty, answer without project memory.",
+    "evidence": [
+      {
+        "id": "chatgpt_conversation_polarquant-esque_database_planning_cdb6e00c9f67",
+        "source_family": "doc_memory",
+        "authority": "high",
+        "staleness": "current",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok",
+        "text_policy": "truncated_excerpt",
+        "tags": [
+          "alexandria",
+          "polarkv",
+          "polarquant",
+          "d-acca",
+          "helper-lazy",
+          "retrieval",
+          "candidate-index",
+          "briefing",
+          "harness",
+          "neuron-map",
+          "alexandria_import",
+          "agent:chatgpt",
+          "doc_memory",
+          "conversation"
+        ],
+        "provenance": {
+          "artifact_path": "out/d_acca_dogfood/imports/import_24e480d36d32.jsonl",
+          "generator": "alexandria_mcp_server",
+          "record_index": 0,
+          "source_agent": "chatgpt",
+          "source_conversation_title": "PolarQuant-style PolarKV database plan for Alexandria",
+          "source_hash": "cdb6e00c9f67"
+        },
+        "conflicts_with": [],
+        "text": "PolarKV sidecar plan for Alexandria: PolarKV is a proposed PolarQuant-inspired compressed candidate-index sidecar for Alexandria, not a replacement for the D-ACCA/helper-lazy admission engine. The design copies the PolarQuant principle of splitting representations into the parts needed by the downstream operation, then compressing those parts: for Alexandria, approximate compressed semantic keys generate candidates while exact values/provenance/authority/staleness/route proofs remain lossless. Proposed stack: corpus.sqlite remains source of truth; polarkv/ contains manifest.json, compressed keys/codes/radii, metadata SQLite, values SQLite, graph links, and lexical fallback. Retrieval flow: query embedding and parse -> PolarKV compressed semantic search + FTS/alias search + graph/project expansion -> candidate merge/dedupe -> exact/richer rerank -> D-ACCA admission -> briefing/route proof..."
+      },
+      {
+        "id": "uploaded_pasted_text_file_77aada480b95",
+        "source_family": "workflow_trace",
+        "authority": "medium",
+        "staleness": "current",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok",
+        "text_policy": "verbatim_excerpt",
+        "tags": [
+          "acca",
+          "d-acca",
+          "ivy",
+          "context-admission-control",
+          "memory-routing",
+          "rag",
+          "research",
+          "alexandria_import",
+          "agent:chatgpt",
+          "workflow_trace",
+          "conversation",
+          "alexandria"
+        ],
+        "provenance": {
+          "artifact_path": "out/d_acca_dogfood/imports/import_34e10d1a6892.jsonl",
+          "generator": "alexandria_mcp_server",
+          "record_index": 7,
+          "source_agent": "chatgpt",
+          "source_conversation_title": "Imported user memory bundle from pasted text",
+          "source_hash": "77aada480b95"
+        },
+        "conflicts_with": [],
+        "text": "IVY / ACCA / context admission control research direction: A major recurring technical theme for the user is ACCA / D-ACCA / IVY-style context admission control. Their preferred framing is that ACCA is not retrieval; it is context admission control. Retrieval asks 'What text seems related?' while ACCA asks 'What evidence is current, authoritative, safe, compact, and allowed into the model prompt?' Important components discussed include route-proof artifacts, librarian harnesses, black-box packet generation, schema-based evidence packets, stale warnings, confidence/source signals, strict eval formats, admission gates, compact context packets, and source-backed memory routing. The user sees this as a stronger research/product wedge than generic RAG."
+      }
+    ],
+    "context_budget": {
+      "max_evidence_items": 4,
+      "selected_evidence_items": 2,
+      "frontier_packet_tokens": 212
+    },
+    "constraints": [
+      "Do not use stale, decoy, private, or rejected evidence.",
+      "Cite admitted evidence ids when using memory."
+    ]
+  },
+  "route_summary": {
+    "route_id": "route_1778651173028_0741b353bb",
+    "proof_version": "d_acca.dogfood_route_proof.v0.1",
+    "decision": "context_packet_ready",
+    "selected_ids": [
+      "chatgpt_conversation_polarquant-esque_database_planning_cdb6e00c9f67",
+      "uploaded_pasted_text_file_77aada480b95"
+    ],
+    "latency_ms": 6.482
+  },
+  "artifact_errors": [],
+  "route_proof": {
+    "proof_version": "d_acca.dogfood_route_proof.v0.1",
+    "route_id": "route_1778651173028_0741b353bb",
+    "strategy": "helper-lazy",
+    "query": "PolarKV expected speed line storage candidate-index compression first not guaranteed latency speedup 4.2x 1.27x 14% faster KIVI",
+    "decision": "context_packet_ready",
+    "selected_ids": [
+      "chatgpt_conversation_polarquant-esque_database_planning_cdb6e00c9f67",
+      "uploaded_pasted_text_file_77aada480b95"
+    ],
+    "advice": {
+      "strategy": "helper-lazy",
+      "queries": [
+        "PolarKV sidecar plan for Alexandria: PolarKV is a proposed PolarQuant-inspired compressed candidate-index sidecar for Alexandria, not a replacement for the D-ACCA/helper-lazy admission engine. The design copies the Polar",
+        "IVY / ACCA / context admission control research direction: A major recurring technical theme for the user is ACCA / D-ACCA / IVY-style context admission control. Their preferred framing is that ACCA is not retrieval; it"
+      ],
+      "entity_terms": [],
+      "negative_constraints": [
+        "Reject stale, decoy, private, or unsupported evidence."
+      ],
+      "side_tracks": [
+        "helper_scores=chatgpt_conversation_polarquant-esque_database_planning_cdb6e00c9f67:10.700, uploaded_pasted_text_file_77aada480b95:9.300",
+        "Alias/profile helper drafted deterministic query candidates; final D-ACCA routes verify them."
+      ],
+      "latency_ms": 4.669
+    },
+    "routes": [
+      {
+        "query": "PolarKV sidecar plan for Alexandria: PolarKV is a proposed PolarQuant-inspired compressed candidate-index sidecar for Alexandria, not a replacement for the D-ACCA/helper-lazy admission engine. The design copies the Polar",
+        "decision": "context_packet_ready",
+        "selected_ids": [
+          "chatgpt_conversation_polarquant-esque_database_planning_cdb6e00c9f67"
+        ],
+        "confidence": 0.99,
+        "latency_ms": 0.628
+      },
+      {
+        "query": "IVY / ACCA / context admission control research direction: A major recurring technical theme for the user is ACCA / D-ACCA / IVY-style context admission control. Their preferred framing is that ACCA is not retrieval; it",
+        "decision": "context_packet_ready",
+        "selected_ids": [
+          "uploaded_pasted_text_file_77aada480b95"
+        ],
+        "confidence": 0.99,
+        "latency_ms": 1.185
+      }
+    ],
+    "intent_guard_rejections": [],
+    "latency_ms": 6.482,
+    "created_at": "2026-05-13T05:46:13Z"
+  }
+}

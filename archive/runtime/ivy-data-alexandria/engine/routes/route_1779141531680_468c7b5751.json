@@ -1,0 +1,505 @@
+{
+  "service_version": "d_acca.dogfood_hooks.v0.1",
+  "route_id": "route_1779141531680_468c7b5751",
+  "strategy": "d-acca",
+  "decision": "context_packet_ready",
+  "confidence": 0.99,
+  "selected_ids": [
+    "chatgpt_conversation_9c499ed611e2"
+  ],
+  "latency_ms": 4.364,
+  "packet": {
+    "packet_version": "acca.frontier_context_packet.v0.1",
+    "role": "frontier_model_context_packet",
+    "instruction": "Use only authoritative selected evidence for factual claims. Treat decoy/stale packets as contrastive evidence unless explicitly asked to identify a false claim. If selected evidence does not answer the query, abstain.",
+    "query": "What should the Alexandria Learn section do? Need product context for a Learn page mockup in Alexandria: local-first documentation, context admission, briefings, route proofs, operating packets, workflows, not generic AI education.",
+    "answerability": "answerable_with_context",
+    "evidence": [
+      {
+        "id": "chatgpt_conversation_9c499ed611e2",
+        "source_family": "workflow_trace",
+        "authority": "high",
+        "staleness": "current",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok",
+        "text_policy": "truncated_excerpt",
+        "tags": [
+          "alexandria",
+          "chat-review",
+          "product",
+          "architecture",
+          "research",
+          "ux",
+          "security",
+          "gtm",
+          "moat",
+          "briefing",
+          "context-admission",
+          "agent-handoff",
+          "alexandria_import",
+          "agent:chatgpt",
+          "workflow_trace",
+          "conversation"
+        ],
+        "provenance": {
+          "artifact_path": "out/d_acca_dogfood/imports/import_8a1ce0362c4a.jsonl",
+          "generator": "alexandria_mcp_server",
+          "record_index": 0,
+          "source_agent": "chatgpt",
+          "source_conversation_title": "Alexandria Chat review critique and synthesis",
+          "source_hash": "9c499ed611e2"
+        },
+        "conflicts_with": [],
+        "text": "Alexandria Chat review synthesis: product, architecture, research, UX, security, and GTM critique: Alexandria should be built and positioned as a pre-task and post-task context layer for AI-assisted work, not as generic AI memory, RAG, infinite context, or a company second brain. The strongest wedge is agent handoff and context admission for AI coding/project teams: every AI worker receives the current project operating packet before it starts, and Alexandria captures durable changes after it finishes. The main product risk is that buyers will not initially understand “context admission,” so the outward-facing pain should be simpler: stop re-explaining your project/codebase to every AI coding session. Current architecture is appropriately thin and local-first: deterministic D-ACCA/helper-lazy engine, MCP bridge, import/search/pick/proof/feedback tools, runtime state outside git, and dest..."
+      }
+    ],
+    "exposure_summary": {
+      "selected_exposure_policies": {
+        "frontier_ok": 1
+      },
+      "selected_taint_labels": {
+        "normal": 1
+      },
+      "forbidden_selected": 0,
+      "masked_selected": 0
+    },
+    "context_budget": {
+      "max_evidence_items": 1,
+      "selected_evidence_items": 1,
+      "frontier_packet_tokens": 375,
+      "tokens_avoided": 10375,
+      "overflow_policy": "highest_utility_with_conflict_counterpart"
+    },
+    "constraints": [
+      "selected evidence is admissible context, not final prose",
+      "rejected stale or decoy evidence must not be used as authority",
+      "abstain when selected evidence is empty"
+    ],
+    "rejected_evidence_summary": [
+      {
+        "id": "alexandria_chat_review_gtm_moat_2026_05_13_6b1e08c94d80",
+        "reason": "lower_ranked_candidate",
+        "rejection_gate": "rank_gate",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok"
+      },
+      {
+        "id": "chatgpt_user-requested_design_packet_a2303397a61b",
+        "reason": "lower_ranked_candidate",
+        "rejection_gate": "rank_gate",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok"
+      },
+      {
+        "id": "codex_neuron_map_workbench_9323024db719",
+        "reason": "lower_ranked_candidate",
+        "rejection_gate": "rank_gate",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok"
+      },
+      {
+        "id": "codex_session_summary_a2285501e2f2",
+        "reason": "lower_ranked_candidate",
+        "rejection_gate": "rank_gate",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok"
+      },
+      {
+        "id": "pi_mermaid_board_milestone_svg_export_5a184652102d",
+        "reason": "lower_ranked_candidate",
+        "rejection_gate": "rank_gate",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok"
+      }
+    ],
+    "route_trace": [
+      {
+        "expert": "MoCE.context_gate",
+        "decision": "retrieve",
+        "requested_families": [
+          "workflow_trace"
+        ]
+      },
+      {
+        "expert": "MoME.sparse_lexical_memory",
+        "top_candidates": [
+          {
+            "id": "chatgpt_conversation_9c499ed611e2",
+            "score": 32.3,
+            "parts": {
+              "lexical_bm25": 29.0,
+              "tag_overlap": 1.52,
+              "family": 1.25,
+              "authority": 0.45,
+              "staleness": 0.08
+            }
+          },
+          {
+            "id": "alexandria_chat_review_gtm_moat_2026_05_13_6b1e08c94d80",
+            "score": 20.325,
+            "parts": {
+              "lexical_bm25": 19.485,
+              "id_overlap": 0.55,
+              "tag_overlap": 0.76,
+              "family": -1.0,
+              "authority": 0.45,
+              "staleness": 0.08
+            }
+          },
+          {
+            "id": "chatgpt_user-requested_design_packet_a2303397a61b",
+            "score": 13.467,
+            "parts": {
+              "lexical_bm25": 13.557,
+              "tag_overlap": 0.38,
+              "family": -1.0,
+              "authority": 0.45,
+              "staleness": 0.08
+            }
+          },
+          {
+            "id": "codex_neuron_map_workbench_9323024db719",
+            "score": 11.112,
+            "parts": {
+              "lexical_bm25": 8.572,
+              "tag_overlap": 0.76,
+              "family": 1.25,
+              "authority": 0.45,
+              "staleness": 0.08
+            }
+          },
+          {
+            "id": "codex_session_summary_a2285501e2f2",
+            "score": 6.228,
+            "parts": {
+              "lexical_bm25": 4.068,
+              "tag_overlap": 0.38,
+              "family": 1.25,
+              "authority": 0.45,
+              "staleness": 0.08
+            }
+          },
+          {
+            "id": "pi_mermaid_board_milestone_svg_export_5a184652102d",
+            "score": 6.027,
+            "parts": {
+              "lexical_bm25": 4.197,
+              "tag_overlap": 0.38,
+              "family": 1.25,
+              "authority": 0.12,
+              "staleness": 0.08
+            }
+          }
+        ]
+      },
+      {
+        "expert": "MoCE.authority_conflict_filter",
+        "selected_ids": [
+          "chatgpt_conversation_9c499ed611e2"
+        ]
+      }
+    ],
+    "case_id": "route_1779141531680_468c7b5751"
+  },
+  "route_summary": {
+    "route_id": "route_1779141531680_468c7b5751",
+    "proof_version": "acca.route_proof.v0.1",
+    "decision": "context_packet_ready",
+    "selected_ids": [
+      {
+        "id": "chatgpt_conversation_9c499ed611e2",
+        "source_family": "workflow_trace",
+        "authority": "high",
+        "staleness": "current",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok",
+        "score": 32.3003
+      }
+    ],
+    "latency_ms": 4.3642
+  },
+  "artifact_errors": [],
+  "route_proof": {
+    "proof_version": "acca.route_proof.v0.1",
+    "query": "What should the Alexandria Learn section do? Need product context for a Learn page mockup in Alexandria: local-first documentation, context admission, briefings, route proofs, operating packets, workflows, not generic AI education.",
+    "decision": "context_packet_ready",
+    "answerability": "answerable_with_context",
+    "router_scores": {
+      "no_context": 0.05,
+      "exact_anchor_memory": 0.45,
+      "sparse_lexical_memory": 0.55,
+      "source_family_memory": 0.35,
+      "conflict_graph_memory": 0.0,
+      "safety_policy_memory": 0.0,
+      "runbook_memory": 0.0,
+      "benchmark_memory": 0.0,
+      "source_code_memory": 0.0,
+      "workflow_trace_memory": 0.78,
+      "debug_failure_memory": 0.0,
+      "distractor_memory": 0.0
+    },
+    "router_margin": 0.23,
+    "routing_confidence": "medium",
+    "activated_experts": [
+      "authority_conflict_filter",
+      "indexed_candidate_backend",
+      "packet_compiler",
+      "sparse_lexical_memory",
+      "workflow_trace_memory"
+    ],
+    "shared_experts": [
+      "authority_gate",
+      "freshness_gate",
+      "safety_gate",
+      "provenance_gate",
+      "answerability_gate",
+      "packet_budget_gate"
+    ],
+    "disabled_experts": [],
+    "expert_claims": [
+      {
+        "expert": "MoME.workflow_trace_expert",
+        "claim_strength": 0.78,
+        "trigger": "query matched workflow_trace terms"
+      }
+    ],
+    "expert_outputs": [
+      {
+        "expert": "sparse_lexical_memory",
+        "candidates": [
+          {
+            "id": "chatgpt_conversation_9c499ed611e2",
+            "score": 32.3003,
+            "parts": {
+              "authority": 0.45,
+              "family": 1.25,
+              "lexical_bm25": 29.0003,
+              "staleness": 0.08,
+              "tag_overlap": 1.52
+            }
+          },
+          {
+            "id": "alexandria_chat_review_gtm_moat_2026_05_13_6b1e08c94d80",
+            "score": 20.3255,
+            "parts": {
+              "authority": 0.45,
+              "family": -1.0,
+              "id_overlap": 0.55,
+              "lexical_bm25": 19.4855,
+              "staleness": 0.08,
+              "tag_overlap": 0.76
+            }
+          },
+          {
+            "id": "chatgpt_user-requested_design_packet_a2303397a61b",
+            "score": 13.4667,
+            "parts": {
+              "authority": 0.45,
+              "family": -1.0,
+              "lexical_bm25": 13.5567,
+              "staleness": 0.08,
+              "tag_overlap": 0.38
+            }
+          },
+          {
+            "id": "codex_neuron_map_workbench_9323024db719",
+            "score": 11.1125,
+            "parts": {
+              "authority": 0.45,
+              "family": 1.25,
+              "lexical_bm25": 8.5725,
+              "staleness": 0.08,
+              "tag_overlap": 0.76
+            }
+          },
+          {
+            "id": "codex_session_summary_a2285501e2f2",
+            "score": 6.2282,
+            "parts": {
+              "authority": 0.45,
+              "family": 1.25,
+              "lexical_bm25": 4.0682,
+              "staleness": 0.08,
+              "tag_overlap": 0.38
+            }
+          },
+          {
+            "id": "pi_mermaid_board_milestone_svg_export_5a184652102d",
+            "score": 6.0269,
+            "parts": {
+              "authority": 0.12,
+              "family": 1.25,
+              "lexical_bm25": 4.1969,
+              "staleness": 0.08,
+              "tag_overlap": 0.38
+            }
+          }
+        ]
+      },
+      {
+        "expert": "source_family_memory",
+        "candidates": [
+          {
+            "id": "chatgpt_conversation_9c499ed611e2",
+            "score": 32.3003,
+            "parts": {
+              "authority": 0.45,
+              "family": 1.25,
+              "lexical_bm25": 29.0003,
+              "staleness": 0.08,
+              "tag_overlap": 1.52
+            }
+          },
+          {
+            "id": "codex_neuron_map_workbench_9323024db719",
+            "score": 11.1125,
+            "parts": {
+              "authority": 0.45,
+              "family": 1.25,
+              "lexical_bm25": 8.5725,
+              "staleness": 0.08,
+              "tag_overlap": 0.76
+            }
+          },
+          {
+            "id": "codex_session_summary_a2285501e2f2",
+            "score": 6.2282,
+            "parts": {
+              "authority": 0.45,
+              "family": 1.25,
+              "lexical_bm25": 4.0682,
+              "staleness": 0.08,
+              "tag_overlap": 0.38
+            }
+          },
+          {
+            "id": "pi_mermaid_board_milestone_svg_export_5a184652102d",
+            "score": 6.0269,
+            "parts": {
+              "authority": 0.12,
+              "family": 1.25,
+              "lexical_bm25": 4.1969,
+              "staleness": 0.08,
+              "tag_overlap": 0.38
+            }
+          }
+        ]
+      }
+    ],
+    "selected_evidence": [
+      {
+        "id": "chatgpt_conversation_9c499ed611e2",
+        "source_family": "workflow_trace",
+        "authority": "high",
+        "staleness": "current",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok",
+        "score": 32.3003
+      }
+    ],
+    "rejected_evidence": [
+      {
+        "id": "alexandria_chat_review_gtm_moat_2026_05_13_6b1e08c94d80",
+        "reason": "lower_ranked_candidate",
+        "rejection_gate": "rank_gate",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok"
+      },
+      {
+        "id": "chatgpt_user-requested_design_packet_a2303397a61b",
+        "reason": "lower_ranked_candidate",
+        "rejection_gate": "rank_gate",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok"
+      },
+      {
+        "id": "codex_neuron_map_workbench_9323024db719",
+        "reason": "lower_ranked_candidate",
+        "rejection_gate": "rank_gate",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok"
+      },
+      {
+        "id": "codex_session_summary_a2285501e2f2",
+        "reason": "lower_ranked_candidate",
+        "rejection_gate": "rank_gate",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok"
+      },
+      {
+        "id": "pi_mermaid_board_milestone_svg_export_5a184652102d",
+        "reason": "lower_ranked_candidate",
+        "rejection_gate": "rank_gate",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok"
+      }
+    ],
+    "overflowed_evidence": [
+      {
+        "id": "pi_mermaid_board_milestone_svg_export_5a184652102d",
+        "reason": "capacity_overflow_lower_utility"
+      }
+    ],
+    "conflict_pairs": [],
+    "authority_chain": [
+      "chatgpt_conversation_9c499ed611e2"
+    ],
+    "exposure_summary": {
+      "selected_exposure_policies": {
+        "frontier_ok": 1
+      },
+      "selected_taint_labels": {
+        "normal": 1
+      },
+      "forbidden_selected": 0,
+      "masked_selected": 0
+    },
+    "context_depth": 3,
+    "max_evidence_items": 1,
+    "overflow_policy": "highest_utility_with_conflict_counterpart",
+    "frontier_packet_tokens": 375,
+    "tokens_avoided": 10375,
+    "latency_ms": 4.3642,
+    "local_model_used": false,
+    "case_id": "route_1779141531680_468c7b5751"
+  }
+}

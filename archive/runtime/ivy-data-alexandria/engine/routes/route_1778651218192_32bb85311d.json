@@ -1,0 +1,162 @@
+{
+  "service_version": "d_acca.dogfood_hooks.v0.1",
+  "route_id": "route_1778651218192_32bb85311d",
+  "strategy": "helper-lazy",
+  "decision": "context_packet_ready",
+  "confidence": 0.9,
+  "selected_ids": [
+    "chatgpt_conversation_polarquant-esque_database_planning_cdb6e00c9f67",
+    "alexandria_isolated_data_root_smoke_725de055412c"
+  ],
+  "latency_ms": 6.836,
+  "packet": {
+    "packet_version": "d_acca.dogfood_context_packet.v0.1",
+    "role": "frontier_model_context_packet",
+    "query": "chatgpt_conversation_polarquant-esque_database_planning_998c84b52d35 PolarKV expected speed line",
+    "route_id": "route_1778651218192_32bb85311d",
+    "strategy": "helper-lazy",
+    "answerability": "answerable_with_context",
+    "instruction": "Use only admitted evidence below. If evidence is empty, answer without project memory.",
+    "evidence": [
+      {
+        "id": "chatgpt_conversation_polarquant-esque_database_planning_cdb6e00c9f67",
+        "source_family": "doc_memory",
+        "authority": "high",
+        "staleness": "current",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok",
+        "text_policy": "truncated_excerpt",
+        "tags": [
+          "alexandria",
+          "polarkv",
+          "polarquant",
+          "d-acca",
+          "helper-lazy",
+          "retrieval",
+          "candidate-index",
+          "briefing",
+          "harness",
+          "neuron-map",
+          "alexandria_import",
+          "agent:chatgpt",
+          "doc_memory",
+          "conversation"
+        ],
+        "provenance": {
+          "artifact_path": "out/d_acca_dogfood/imports/import_24e480d36d32.jsonl",
+          "generator": "alexandria_mcp_server",
+          "record_index": 0,
+          "source_agent": "chatgpt",
+          "source_conversation_title": "PolarQuant-style PolarKV database plan for Alexandria",
+          "source_hash": "cdb6e00c9f67"
+        },
+        "conflicts_with": [],
+        "text": "PolarKV sidecar plan for Alexandria: PolarKV is a proposed PolarQuant-inspired compressed candidate-index sidecar for Alexandria, not a replacement for the D-ACCA/helper-lazy admission engine. The design copies the PolarQuant principle of splitting representations into the parts needed by the downstream operation, then compressing those parts: for Alexandria, approximate compressed semantic keys generate candidates while exact values/provenance/authority/staleness/route proofs remain lossless. Proposed stack: corpus.sqlite remains source of truth; polarkv/ contains manifest.json, compressed keys/codes/radii, metadata SQLite, values SQLite, graph links, and lexical fallback. Retrieval flow: query embedding and parse -> PolarKV compressed semantic search + FTS/alias search + graph/project expansion -> candidate merge/dedupe -> exact/richer rerank -> D-ACCA admission -> briefing/route proof..."
+      },
+      {
+        "id": "alexandria_isolated_data_root_smoke_725de055412c",
+        "source_family": "workflow_trace",
+        "authority": "high",
+        "staleness": "current",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok",
+        "text_policy": "verbatim_excerpt",
+        "tags": [
+          "alexandria",
+          "mcp",
+          "data-root",
+          "alexandria_import",
+          "agent:codex-smoke",
+          "workflow_trace",
+          "conversation"
+        ],
+        "provenance": {
+          "artifact_path": "out/d_acca_dogfood/imports/import_04ead580963a.jsonl",
+          "generator": "alexandria_mcp_server",
+          "record_index": 0,
+          "source_agent": "codex-smoke",
+          "source_conversation_title": "Alexandria isolated data root smoke",
+          "source_hash": "725de055412c"
+        },
+        "conflicts_with": [],
+        "text": "Alexandria isolated setup stores imported MCP memories under C:\\ivy-data\\alexandria rather than the older dashboard hook root."
+      }
+    ],
+    "context_budget": {
+      "max_evidence_items": 8,
+      "selected_evidence_items": 2,
+      "frontier_packet_tokens": 124
+    },
+    "constraints": [
+      "Do not use stale, decoy, private, or rejected evidence.",
+      "Cite admitted evidence ids when using memory."
+    ]
+  },
+  "route_summary": {
+    "route_id": "route_1778651218192_32bb85311d",
+    "proof_version": "d_acca.dogfood_route_proof.v0.1",
+    "decision": "context_packet_ready",
+    "selected_ids": [
+      "chatgpt_conversation_polarquant-esque_database_planning_cdb6e00c9f67",
+      "alexandria_isolated_data_root_smoke_725de055412c"
+    ],
+    "latency_ms": 6.836
+  },
+  "artifact_errors": [],
+  "route_proof": {
+    "proof_version": "d_acca.dogfood_route_proof.v0.1",
+    "route_id": "route_1778651218192_32bb85311d",
+    "strategy": "helper-lazy",
+    "query": "chatgpt_conversation_polarquant-esque_database_planning_998c84b52d35 PolarKV expected speed line",
+    "decision": "context_packet_ready",
+    "selected_ids": [
+      "chatgpt_conversation_polarquant-esque_database_planning_cdb6e00c9f67",
+      "alexandria_isolated_data_root_smoke_725de055412c"
+    ],
+    "advice": {
+      "strategy": "helper-lazy",
+      "queries": [
+        "PolarKV sidecar plan for Alexandria: PolarKV is a proposed PolarQuant-inspired compressed candidate-index sidecar for Alexandria, not a replacement for the D-ACCA/helper-lazy admission engine. The design copies the Polar",
+        "Alexandria isolated setup stores imported MCP memories under C:\\ivy-data\\alexandria rather than the older dashboard hook root."
+      ],
+      "entity_terms": [],
+      "negative_constraints": [
+        "Reject stale, decoy, private, or unsupported evidence."
+      ],
+      "side_tracks": [
+        "helper_scores=chatgpt_conversation_polarquant-esque_database_planning_cdb6e00c9f67:9.750, alexandria_isolated_data_root_smoke_725de055412c:9.250",
+        "Alias/profile helper drafted deterministic query candidates; final D-ACCA routes verify them."
+      ],
+      "latency_ms": 4.661
+    },
+    "routes": [
+      {
+        "query": "PolarKV sidecar plan for Alexandria: PolarKV is a proposed PolarQuant-inspired compressed candidate-index sidecar for Alexandria, not a replacement for the D-ACCA/helper-lazy admission engine. The design copies the Polar",
+        "decision": "context_packet_ready",
+        "selected_ids": [
+          "chatgpt_conversation_polarquant-esque_database_planning_cdb6e00c9f67"
+        ],
+        "confidence": 0.99,
+        "latency_ms": 0.936
+      },
+      {
+        "query": "Alexandria isolated setup stores imported MCP memories under C:\\ivy-data\\alexandria rather than the older dashboard hook root.",
+        "decision": "context_packet_ready",
+        "selected_ids": [
+          "alexandria_isolated_data_root_smoke_725de055412c"
+        ],
+        "confidence": 0.99,
+        "latency_ms": 1.239
+      }
+    ],
+    "intent_guard_rejections": [],
+    "latency_ms": 6.836,
+    "created_at": "2026-05-13T05:46:58Z"
+  }
+}

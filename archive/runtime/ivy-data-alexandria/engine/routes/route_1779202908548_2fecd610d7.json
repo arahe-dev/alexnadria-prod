@@ -1,0 +1,118 @@
+{
+  "service_version": "d_acca.dogfood_hooks.v0.1",
+  "route_id": "route_1779202908548_2fecd610d7",
+  "strategy": "d-acca",
+  "decision": "no_context_needed",
+  "confidence": 0.96,
+  "selected_ids": [],
+  "latency_ms": 0.175,
+  "packet": {
+    "packet_version": "acca.frontier_context_packet.v0.1",
+    "role": "frontier_model_context_packet",
+    "instruction": "Use only authoritative selected evidence for factual claims. Treat decoy/stale packets as contrastive evidence unless explicitly asked to identify a false claim. If selected evidence does not answer the query, abstain.",
+    "query": "usable Alexandria prototype product design local memory workspaces agents harness context packets ChatGPT Codex OpenCode Qwen UI requirements",
+    "answerability": "no_context_needed",
+    "evidence": [],
+    "exposure_summary": {
+      "selected_exposure_policies": {},
+      "selected_taint_labels": {},
+      "forbidden_selected": 0,
+      "masked_selected": 0
+    },
+    "context_budget": {
+      "max_evidence_items": 0,
+      "selected_evidence_items": 0,
+      "frontier_packet_tokens": 0,
+      "tokens_avoided": 10750,
+      "overflow_policy": "highest_utility_with_conflict_counterpart"
+    },
+    "constraints": [
+      "selected evidence is admissible context, not final prose",
+      "rejected stale or decoy evidence must not be used as authority",
+      "abstain when selected evidence is empty"
+    ],
+    "rejected_evidence_summary": [],
+    "route_trace": [
+      {
+        "expert": "MoCE.reflex_context_gate",
+        "decision": "skip_retrieval",
+        "reason": "query has no corpus-specific anchors"
+      }
+    ],
+    "case_id": "route_1779202908548_2fecd610d7"
+  },
+  "route_summary": {
+    "route_id": "route_1779202908548_2fecd610d7",
+    "proof_version": "acca.route_proof.v0.1",
+    "decision": "no_context_needed",
+    "selected_ids": [],
+    "latency_ms": 0.1754
+  },
+  "artifact_errors": [],
+  "route_proof": {
+    "proof_version": "acca.route_proof.v0.1",
+    "query": "usable Alexandria prototype product design local memory workspaces agents harness context packets ChatGPT Codex OpenCode Qwen UI requirements",
+    "decision": "no_context_needed",
+    "answerability": "no_context_needed",
+    "router_scores": {
+      "no_context": 0.95,
+      "exact_anchor_memory": 0.0,
+      "sparse_lexical_memory": 0.0,
+      "source_family_memory": 0.0,
+      "conflict_graph_memory": 0.0,
+      "safety_policy_memory": 0.0,
+      "runbook_memory": 0.0,
+      "benchmark_memory": 0.0,
+      "source_code_memory": 0.0,
+      "workflow_trace_memory": 0.0,
+      "debug_failure_memory": 0.0,
+      "distractor_memory": 0.0
+    },
+    "router_margin": 0.0,
+    "routing_confidence": "low",
+    "activated_experts": [
+      "reflex_context_gate"
+    ],
+    "shared_experts": [
+      "authority_gate",
+      "freshness_gate",
+      "safety_gate",
+      "provenance_gate",
+      "answerability_gate",
+      "packet_budget_gate"
+    ],
+    "disabled_experts": [],
+    "expert_claims": [
+      {
+        "expert": "MoCE.reflex_context_gate",
+        "claim_strength": 0.96,
+        "trigger": "no corpus-specific anchor"
+      }
+    ],
+    "expert_outputs": [
+      {
+        "expert": "sparse_lexical_memory",
+        "candidates": []
+      }
+    ],
+    "selected_evidence": [],
+    "rejected_evidence": [],
+    "overflowed_evidence": [],
+    "conflict_pairs": [],
+    "authority_chain": [],
+    "exposure_summary": {
+      "selected_exposure_policies": {},
+      "selected_taint_labels": {},
+      "forbidden_selected": 0,
+      "masked_selected": 0
+    },
+    "context_depth": 0,
+    "max_evidence_items": 0,
+    "overflow_policy": "highest_utility_with_conflict_counterpart",
+    "frontier_packet_tokens": 0,
+    "tokens_avoided": 10750,
+    "latency_ms": 0.1754,
+    "local_model_used": false,
+    "case_id": "route_1779202908548_2fecd610d7"
+  }
+}

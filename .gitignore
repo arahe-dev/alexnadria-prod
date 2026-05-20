@@ -1,0 +1,28 @@
+node_modules/
+.venv/
+__pycache__/
+.pytest_cache/
+.DS_Store
+*.pyc
+*.pyo
+*.log
+
+# Keep copied source and runtime evidence, but do not archive live operational state.
+archive/**/logs/
+archive/**/pids/
+archive/**/secrets/
+archive/**/.git/
+archive/**/node_modules/
+archive/**/.venv/
+archive/**/.pytest_cache/
+archive/**/__pycache__/
+archive/**/out/
+archive/**/target/
+archive/runtime/ivy-data-alexandria/bin/*.exe
+*.pdb
+*.rlib
+
+# Future local harness runtime state should stay outside source control.
+data/
+runs/
+tmp/

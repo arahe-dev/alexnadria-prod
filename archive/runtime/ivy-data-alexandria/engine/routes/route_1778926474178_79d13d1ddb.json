@@ -1,0 +1,161 @@
+{
+  "service_version": "d_acca.dogfood_hooks.v0.1",
+  "route_id": "route_1778926474178_79d13d1ddb",
+  "strategy": "helper-lazy",
+  "decision": "context_packet_ready",
+  "confidence": 0.9,
+  "selected_ids": [
+    "pi-agent_cleanup_session_2026-05-13_ac362413b5d7",
+    "uploaded_pasted_text_file_b2e093f608aa"
+  ],
+  "latency_ms": 8.136,
+  "packet": {
+    "packet_version": "d_acca.dogfood_context_packet.v0.1",
+    "role": "frontier_model_context_packet",
+    "query": "How should we build NeuRecall / neuron map board: AI-to-board and human-to-board interface, Alexandria memories, deterministic tools, Excalidraw/Mermaid inspiration, open-source SDK, GitHub import, OpenAI-compatible agent API?",
+    "route_id": "route_1778926474178_79d13d1ddb",
+    "strategy": "helper-lazy",
+    "answerability": "answerable_with_context",
+    "instruction": "Use only admitted evidence below. If evidence is empty, answer without project memory.",
+    "evidence": [
+      {
+        "id": "pi-agent_cleanup_session_2026-05-13_ac362413b5d7",
+        "source_family": "workflow_trace",
+        "authority": "high",
+        "staleness": "current",
+        "safety_label": "normal",
+        "taint_labels": [
+          "private_path"
+        ],
+        "exposure_policy": "metadata_only",
+        "text_policy": "masked",
+        "tags": [
+          "alexandria",
+          "mcp",
+          "hardening",
+          "git",
+          "cleanup",
+          "d-acca",
+          "alexandria_import",
+          "agent:chatgpt",
+          "workflow_trace"
+        ],
+        "provenance": {
+          "artifact_path": "out/d_acca_dogfood/imports/import_5e7729cb8dee.jsonl",
+          "generator": "alexandria_mcp_server",
+          "record_index": 0,
+          "source_agent": "chatgpt",
+          "source_hash": "ac362413b5d7"
+        },
+        "conflicts_with": [],
+        "text": "[masked by exposure_policy:metadata_only]"
+      },
+      {
+        "id": "uploaded_pasted_text_file_b2e093f608aa",
+        "source_family": "workflow_trace",
+        "authority": "medium",
+        "staleness": "current",
+        "safety_label": "normal",
+        "taint_labels": [
+          "normal"
+        ],
+        "exposure_policy": "frontier_ok",
+        "text_policy": "verbatim_excerpt",
+        "tags": [
+          "recall",
+          "sketch-notes",
+          "excalidraw",
+          "second-brain",
+          "local-first",
+          "ux",
+          "memory-retrieval",
+          "alexandria_import",
+          "agent:chatgpt",
+          "workflow_trace",
+          "conversation",
+          "alexandria"
+        ],
+        "provenance": {
+          "artifact_path": "out/d_acca_dogfood/imports/import_34e10d1a6892.jsonl",
+          "generator": "alexandria_mcp_server",
+          "record_index": 6,
+          "source_agent": "chatgpt",
+          "source_conversation_title": "Imported user memory bundle from pasted text",
+          "source_hash": "b2e093f608aa"
+        },
+        "conflicts_with": [],
+        "text": "Recall / sketch-notes / Excalidraw-style app direction: The user is interested in a snappy second-brain / smart-board / sketch-notes system with AI-aware memory retrieval. Recurring traits: Apple-like design polish, fast local-first interaction, drawing/sketching as a primary input mode, Excalidraw-like board interactions, 'snap messy sketch into structured artifact' behavior, AI-readable/actionable metadata, memory/context retrieval inspired partly by MoE routing, simple mode first, advanced mode secondary. They care about the UX distinction between raw storage, memory recall, context admission, and agent-permitted use. They want the product to feel calm, premium, minimal, and fast, not noisy or over-metricized."
+      }
+    ],
+    "context_budget": {
+      "max_evidence_items": 5,
+      "selected_evidence_items": 2,
+      "frontier_packet_tokens": 97
+    },
+    "constraints": [
+      "Do not use stale, decoy, private, or rejected evidence.",
+      "Cite admitted evidence ids when using memory."
+    ]
+  },
+  "route_summary": {
+    "route_id": "route_1778926474178_79d13d1ddb",
+    "proof_version": "d_acca.dogfood_route_proof.v0.1",
+    "decision": "context_packet_ready",
+    "selected_ids": [
+      "pi-agent_cleanup_session_2026-05-13_ac362413b5d7",
+      "uploaded_pasted_text_file_b2e093f608aa"
+    ],
+    "latency_ms": 8.136
+  },
+  "artifact_errors": [],
+  "route_proof": {
+    "proof_version": "d_acca.dogfood_route_proof.v0.1",
+    "route_id": "route_1778926474178_79d13d1ddb",
+    "strategy": "helper-lazy",
+    "query": "How should we build NeuRecall / neuron map board: AI-to-board and human-to-board interface, Alexandria memories, deterministic tools, Excalidraw/Mermaid inspiration, open-source SDK, GitHub import, OpenAI-compatible agent API?",
+    "decision": "context_packet_ready",
+    "selected_ids": [
+      "pi-agent_cleanup_session_2026-05-13_ac362413b5d7",
+      "uploaded_pasted_text_file_b2e093f608aa"
+    ],
+    "advice": {
+      "strategy": "helper-lazy",
+      "queries": [
+        "Alexandria MCP hardening PR cleanup completed: four files staged (docs/ALEXANDRIA_MCP_APP_SETUP.md, scripts/alexandria_mcp_server.py, scripts/run_alexandria_mcp.ps1, tests/test_alexandria_mcp_server.py). Full pytest 39/3",
+        "Recall / sketch-notes / Excalidraw-style app direction: The user is interested in a snappy second-brain / smart-board / sketch-notes system with AI-aware memory retrieval. Recurring traits: Apple-like design polish, fast"
+      ],
+      "entity_terms": [],
+      "negative_constraints": [
+        "Reject stale, decoy, private, or unsupported evidence."
+      ],
+      "side_tracks": [
+        "helper_scores=pi-agent_cleanup_session_2026-05-13_ac362413b5d7:13.650, uploaded_pasted_text_file_b2e093f608aa:13.450",
+        "Alias/profile helper drafted deterministic query candidates; final D-ACCA routes verify them."
+      ],
+      "latency_ms": 4.91
+    },
+    "routes": [
+      {
+        "query": "Alexandria MCP hardening PR cleanup completed: four files staged (docs/ALEXANDRIA_MCP_APP_SETUP.md, scripts/alexandria_mcp_server.py, scripts/run_alexandria_mcp.ps1, tests/test_alexandria_mcp_server.py). Full pytest 39/3",
+        "decision": "context_packet_ready",
+        "selected_ids": [
+          "pi-agent_cleanup_session_2026-05-13_ac362413b5d7"
+        ],
+        "confidence": 0.99,
+        "latency_ms": 2.516
+      },
+      {
+        "query": "Recall / sketch-notes / Excalidraw-style app direction: The user is interested in a snappy second-brain / smart-board / sketch-notes system with AI-aware memory retrieval. Recurring traits: Apple-like design polish, fast",
+        "decision": "context_packet_ready",
+        "selected_ids": [
+          "uploaded_pasted_text_file_b2e093f608aa"
+        ],
+        "confidence": 0.99,
+        "latency_ms": 0.71
+      }
+    ],
+    "intent_guard_rejections": [],
+    "latency_ms": 8.136,
+    "created_at": "2026-05-16T10:14:34Z"
+  }
+}

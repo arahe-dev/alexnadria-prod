@@ -123,7 +123,7 @@ class HarnessApp:
         return {"chat": chat, "messages": messages, "briefings": briefings, "handoffs": handoffs, "runs": runs}
 
     def post_message(self, chat_id: str, body: dict) -> dict:
-        content = (body.get("content") or "").strip()
+        content = (body.get("content") or "").strip().lstrip("\ufeff")
         if not content:
             raise ApiError(400, "content is required")
         with self.lock:
@@ -411,6 +411,25 @@ class HarnessApp:
         events = rows_to_dicts(self.conn.execute("SELECT * FROM events WHERE run_id = ? ORDER BY seq", (run_id,)).fetchall())
         return {"run": run, "artifacts": artifacts, "events": events}
 
+    def stop_run(self, run_id: str) -> dict:
+        run = row_to_dict(self.conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone())
+        if not run:
+            raise ApiError(404, f"run not found: {run_id}")
+        if run["status"] in {"completed", "failed", "stopped"}:
+            return self.get_run(run_id)
+        now = utc_now()
+        self.conn.execute("UPDATE runs SET status = 'stopped', completed_at = ? WHERE id = ?", (now, run_id))
+        append_event(
+            self.conn,
+            "run.stopped",
+            {"run_id": run_id},
+            run_id=run_id,
+            handoff_id=run.get("handoff_id"),
+            workspace_id=run.get("workspace_id"),
+        )
+        self.conn.commit()
+        return self.get_run(run_id)
+
     def create_workspace(self, body: dict) -> dict:
         name = body.get("name")
         root_path = body.get("root_path")
@@ -640,6 +659,9 @@ def route_request(app: HarnessApp, method: str, path: str, query: dict, body: di
     if method == "GET" and path.startswith("/api/runs/") and path.endswith("/events"):
         run_id = path.split("/")[3]
         return {"events": rows_to_dicts(app.conn.execute("SELECT * FROM events WHERE run_id = ? ORDER BY seq", (run_id,)).fetchall())}
+    if method == "POST" and path.startswith("/api/runs/") and path.endswith("/stop"):
+        run_id = path.split("/")[3]
+        return app.stop_run(run_id)
     if method == "GET" and path.startswith("/api/runs/"):
         return app.get_run(path.rsplit("/", 1)[-1])
     if method == "GET" and path == "/api/runs":

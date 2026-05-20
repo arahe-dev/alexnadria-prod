@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -197,10 +198,10 @@ def ensure_default_records(conn: sqlite3.Connection, paths: HarnessPaths) -> Non
         (workspace_id, "alexandria", root, now, now),
     )
     micro_spec = {
-        "base_url": "local://deterministic",
-        "chat_path": "/v1/chat/completions",
-        "model": "deterministic-micro",
-        "api_key_env": "ALEXANDRIA_MICRO_API_KEY",
+        "base_url": os.environ.get("ALEXANDRIA_MICRO_BASE_URL", "local://deterministic"),
+        "chat_path": os.environ.get("ALEXANDRIA_MICRO_CHAT_PATH", "/v1/chat/completions"),
+        "model": os.environ.get("ALEXANDRIA_MICRO_MODEL", "deterministic-micro"),
+        "api_key_env": os.environ.get("ALEXANDRIA_MICRO_API_KEY_ENV", "ALEXANDRIA_MICRO_API_KEY"),
     }
     conn.execute(
         """

@@ -49,14 +49,23 @@ class HarnessClient:
     def run_events(self, run_id: str) -> dict:
         return request_json("GET", f"{self.base_url}/api/runs/{run_id}/events", timeout=10)
 
+    def stop_run(self, run_id: str) -> dict:
+        return request_json("POST", f"{self.base_url}/api/runs/{run_id}/stop", {}, timeout=10)
+
     def workspaces(self) -> dict:
         return request_json("GET", f"{self.base_url}/api/workspaces", timeout=10)
+
+    def workspace(self, workspace_id: str) -> dict:
+        return request_json("GET", f"{self.base_url}/api/workspaces/{workspace_id}", timeout=10)
 
     def create_workspace(self, **body) -> dict:
         return request_json("POST", f"{self.base_url}/api/workspaces", body, timeout=10)
 
     def integrations(self) -> dict:
         return request_json("GET", f"{self.base_url}/api/integrations", timeout=10)
+
+    def integration(self, integration_id: str) -> dict:
+        return request_json("GET", f"{self.base_url}/api/integrations/{integration_id}", timeout=10)
 
     def create_integration(self, **body) -> dict:
         return request_json("POST", f"{self.base_url}/api/integrations", body, timeout=10)

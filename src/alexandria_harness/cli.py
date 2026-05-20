@@ -77,6 +77,8 @@ def build_parser() -> argparse.ArgumentParser:
     workspace = sub.add_parser("workspace")
     workspace_sub = workspace.add_subparsers(dest="workspace_command", required=True)
     workspace_sub.add_parser("list")
+    w_inspect = workspace_sub.add_parser("inspect")
+    w_inspect.add_argument("workspace_id")
     w_add = workspace_sub.add_parser("add")
     w_add.add_argument("root_path")
     w_add.add_argument("--name", required=True)
@@ -85,6 +87,8 @@ def build_parser() -> argparse.ArgumentParser:
     integration = sub.add_parser("integration")
     integration_sub = integration.add_subparsers(dest="integration_command", required=True)
     integration_sub.add_parser("list")
+    i_inspect = integration_sub.add_parser("inspect")
+    i_inspect.add_argument("integration_id")
     i_test = integration_sub.add_parser("test")
     i_test.add_argument("integration_id")
     i_add = integration_sub.add_parser("add")
@@ -132,6 +136,8 @@ def build_parser() -> argparse.ArgumentParser:
     r_inspect.add_argument("run_id")
     r_events = run_sub.add_parser("events")
     r_events.add_argument("run_id")
+    r_stop = run_sub.add_parser("stop")
+    r_stop.add_argument("run_id")
     return parser
 
 
@@ -189,6 +195,9 @@ def cmd_workspace(args) -> int:
         for workspace in result.get("workspaces", []):
             print(f"{workspace['id']} {workspace['name']} {workspace['root_path']} {workspace['status']}")
         return 0
+    if args.workspace_command == "inspect":
+        print(json.dumps(client.workspace(args.workspace_id), indent=2, ensure_ascii=False))
+        return 0
     if args.workspace_command == "add":
         result = client.create_workspace(id=args.id, name=args.name, root_path=args.root_path)
         print(f"{result['id']} {result['root_path']}")
@@ -203,6 +212,9 @@ def cmd_integration(args) -> int:
         result = client.integrations()
         for integration in result.get("integrations", []):
             print(f"{integration['id']} role={integration['role']} kind={integration['kind']} tier={integration['default_tier']}")
+        return 0
+    if args.integration_command == "inspect":
+        print(json.dumps(client.integration(args.integration_id), indent=2, ensure_ascii=False))
         return 0
     if args.integration_command == "test":
         result = client.test_integration(args.integration_id)
@@ -260,6 +272,7 @@ def interactive() -> int:
     if not sys.stdin.isatty():
         for raw in sys.stdin:
             line = raw.strip()
+            line = line.lstrip("\ufeff")
             if not line:
                 continue
             if line in {"/q", "/quit", "q"}:
@@ -275,6 +288,7 @@ def repl(client: HarnessClient, chat_id: str) -> int:
     while True:
         try:
             line = input("> ").strip()
+            line = line.lstrip("\ufeff")
         except EOFError:
             print()
             return 0
@@ -339,6 +353,10 @@ def cmd_run(args) -> int:
         result = client.run_events(args.run_id)
         for event in result.get("events", []):
             print(json.dumps(event, ensure_ascii=False))
+        return 0
+    if args.run_command == "stop":
+        result = client.stop_run(args.run_id)
+        print(f"{result['run']['id']} status={result['run']['status']}")
         return 0
     if args.run_command == "watch":
         result = client.run_events(args.run_id)

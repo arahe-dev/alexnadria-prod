@@ -67,10 +67,10 @@ def main() -> int:
         while time.time() < deadline:
             try:
                 urllib.request.urlopen("http://127.0.0.1:8796/health", timeout=0.5).read()
-            except urllib.error.URLError:
+            except Exception:
                 break
             time.sleep(0.2)
-        time.sleep(0.5)
+        time.sleep(2.0)
     print("minimum flow smoke passed")
     return 0
 

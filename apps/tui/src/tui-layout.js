@@ -97,17 +97,12 @@ export class AlexandriaTUI extends Container {
     try {
       const boot = await daemon.bootstrap();
       this.workspaceId = boot.state?.default_workspace_id || "workspace_default";
-      const cid = boot.state?.active_chat_id;
-      if (cid) {
-        daemon.setChatId(cid);
-        await this._loadChat(cid);
-        this._addSys("Resumed " + cid);
-      } else {
-        const chat = await daemon.createChat("Alexandria chat");
-        daemon.setChatId(chat.chat.id);
-        this._fromChat(chat);
-        this._addSys("New: " + chat.chat.id);
-      }
+
+      // Always start a fresh chat
+      const chat = await daemon.createChat("Alexandria chat");
+      daemon.setChatId(chat.chat.id);
+      this._fromChat(chat);
+      this._addSys("Alexandria TUI v0.2 — " + chat.chat.id);
       this._startSSE();
       this._refreshApprovals();
     } catch (e) { this._addSys(chalk.red("Boot: " + e.message)); }

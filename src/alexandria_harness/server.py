@@ -28,7 +28,7 @@ from .db import (
     row_to_dict,
     rows_to_dicts,
 )
-from .micro_provider import chat_with_micro, chat_with_micro_tools
+from .micro_provider import chat_with_micro, chat_with_micro_tools, stream_chat_with_micro_tools
 from .runner import ProcessRegistry, process_alive, recover_interrupted_runs, schedule_local_run
 from .util import compact_json, utc_now
 
@@ -405,6 +405,94 @@ class HarnessApp:
                     )
             self.conn.commit()
             return {"user_message": user_message, "assistant_message": assistant, "chat": self.get_chat(chat_id)}
+
+    def stream_message(self, chat_id: str, body: dict) -> Any:  # generator
+        """Stream a chat message through the model, yielding SSE events."""
+        content = (body.get("content") or "").strip().lstrip("\ufeff")
+        if not content:
+            yield {"type": "done", "content": "", "error": "content is required"}
+            return
+
+        with self.lock:
+            chat = row_to_dict(self.conn.execute("SELECT * FROM chats WHERE id = ?", (chat_id,)).fetchone())
+            if not chat:
+                yield {"type": "done", "content": "", "error": f"chat not found: {chat_id}"}
+                return
+            user_message = insert_chat_message(self.conn, chat_id=chat_id, role="user", actor="user", content=content)
+            append_event(self.conn, "chat.message.sent", {"chat_id": chat_id, "message_id": user_message["id"]}, workspace_id=chat["workspace_id"])
+            append_audit(self.conn, "chat.message.sent", {"chat_id": chat_id, "message_id": user_message["id"]}, actor="user")
+            self.conn.commit()
+
+        # Route: only plain chat and mentions get streamed; slash commands go through post_message
+        actor, prompt, role = self._route_chat_content(content, chat)
+        if role == "specialist":
+            with self.lock:
+                handoff = self._create_specialist_handoff(chat, chat_id, prompt)
+                self.conn.commit()
+            yield {"type": "done", "content": f"Specialist handoff proposed: {handoff['id']}. Schedule with /schedule {handoff['id']}.", "tool_calls": []}
+            return
+
+        integration = self._integration_for_role(role) or self._integration_for_role("micro")
+        briefing = self._compile_model_turn_briefing(chat, chat_id, prompt, actor, integration)
+        history = self._openai_messages(chat_id, prompt, briefing)
+
+        import time as _time_module
+        start_ts = _time_module.time()
+        full_text = ""
+        tool_calls = []
+
+        for event in stream_chat_with_micro_tools(
+            integration,
+            history,
+            tools=self._alexandria_tool_specs(),
+            execute_tool=lambda name, args: self._execute_alexandria_tool(chat, chat_id, name, args),
+        ):
+            if event["type"] == "chunk":
+                full_text += event["text"]
+            elif event["type"] == "tool_call":
+                pass
+            elif event["type"] == "tool_result":
+                tool_calls.append(event)
+            elif event["type"] == "done":
+                full_text = event.get("content", full_text)
+                if event.get("tool_calls"):
+                    tool_calls = event["tool_calls"]
+            yield event
+
+        elapsed_ms = int((_time_module.time() - start_ts) * 1000)
+
+        with self.lock:
+            assistant = insert_chat_message(
+                self.conn,
+                chat_id=chat_id,
+                role="assistant",
+                actor=actor,
+                content=full_text,
+                briefing_id=briefing["id"],
+                integration_id=integration["id"] if integration else None,
+                metadata={
+                    "tool_call_ids": [tc.get("tool_call_id") or tc.get("call_id") for tc in tool_calls if tc.get("tool_call_id") or tc.get("call_id")],
+                    "tool_call_count": len(tool_calls),
+                    "elapsed_ms": elapsed_ms,
+                },
+            )
+            append_event(
+                self.conn,
+                "chat.agent.reply",
+                {
+                    "chat_id": chat_id,
+                    "message_id": assistant["id"],
+                    "actor": actor,
+                    "briefing_id": briefing["id"],
+                    "route_id": briefing.get("route_id"),
+                    "tool_call_count": len(tool_calls),
+                    "elapsed_ms": elapsed_ms,
+                },
+                workspace_id=chat["workspace_id"],
+            )
+            self.conn.commit()
+
+        yield {"type": "done", "content": full_text, "tool_calls": tool_calls, "message_id": assistant["id"], "briefing_id": briefing["id"], "route_id": briefing.get("route_id"), "elapsed_ms": elapsed_ms}
 
     def _route_chat_content(self, content: str, chat: dict) -> tuple[str, str, str]:
         if content.startswith("@micro"):
@@ -1755,6 +1843,10 @@ def route_request(app: HarnessApp, method: str, path: str, query: dict, body: di
     if method == "POST" and path.startswith("/api/chats/") and path.endswith("/messages"):
         chat_id = path.split("/")[3]
         return app.post_message(chat_id, body)
+    if method == "POST" and path.startswith("/api/chats/") and path.endswith("/stream"):
+        chat_id = path.split("/")[3]
+        send_chat_stream(app, handler, chat_id, body)
+        return _SENT
     if method == "POST" and path.startswith("/api/chats/") and path.endswith("/attach-briefing"):
         chat_id = path.split("/")[3]
         briefing_id = body.get("briefing_id")
@@ -1881,6 +1973,37 @@ def route_request(app: HarnessApp, method: str, path: str, query: dict, body: di
             threading.Thread(target=app.shutdown_callback, daemon=True).start()
         return {"ok": True}
     raise ApiError(404, f"not found: {method} {path}")
+
+
+def send_chat_stream(app: HarnessApp, handler, chat_id: str, body: dict) -> None:
+    """Stream chat response as SSE events to the HTTP response."""
+    handler.close_connection = True
+    handler.send_response(200)
+    handler.send_header("Content-Type", "text/event-stream; charset=utf-8")
+    handler.send_header("Cache-Control", "no-cache")
+    handler.send_header("Connection", "close")
+    handler.end_headers()
+
+    try:
+        for event in app.stream_message(chat_id, body):
+            payload = json.dumps(event, ensure_ascii=False)
+            event_type = event.get("type", "message")
+            msg = (
+                f"event: {event_type}\n"
+                f"data: {payload}\n\n"
+            ).encode("utf-8")
+            try:
+                handler.wfile.write(msg)
+                handler.wfile.flush()
+            except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+                return
+    except Exception as exc:
+        error_payload = json.dumps({"type": "done", "error": str(exc)}, ensure_ascii=False)
+        try:
+            handler.wfile.write(f"event: done\ndata: {error_payload}\n\n".encode("utf-8"))
+            handler.wfile.flush()
+        except Exception:
+            pass
 
 
 def send_sse(app: HarnessApp, handler, query: dict) -> None:

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import os
+import urllib.error
 import urllib.parse
+import urllib.request
 from typing import Any, Callable
 
 from .http import request_json
@@ -212,6 +214,202 @@ def compact_tool_result(name: str, result: dict[str, Any]) -> str:
 
 def tool_result_text(name: str, result: dict[str, Any]) -> str:
     return f"Alexandria tool {name} returned:\n{compact_tool_result(name, result)}"
+
+
+def openai_compatible_body_stream(
+    model: str,
+    messages: list[dict[str, Any]],
+    chat_path: str,
+    *,
+    tools: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    body = openai_compatible_body(model, messages, chat_path, tools=tools)
+    if "responses" not in chat_path:
+        body["stream"] = True
+    return body
+
+
+def stream_chat_with_micro_tools(
+    integration: dict | None,
+    messages: list[dict[str, Any]],
+    *,
+    tools: list[dict[str, Any]] | None = None,
+    execute_tool: Callable[[str, dict[str, Any]], dict[str, Any]] | None = None,
+    max_rounds: int = 4,
+) -> Any:  # generator of stream events
+    """
+    Stream model response as a generator, yielding events:
+      {"type": "chunk", "text": "..."}
+      {"type": "tool_call", "tool_call_id": "...", "name": "...", "arguments": {...}}
+      {"type": "tool_result", "tool_call_id": "...", "name": "...", "result": {...}}
+      {"type": "done", "content": "full text", "tool_calls": [...]}
+    """
+    if not integration:
+        text = deterministic_reply(messages)
+        for word in text.split(" "):
+            yield {"type": "chunk", "text": word + " "}
+        yield {"type": "done", "content": text, "tool_calls": []}
+        return
+
+    spec = integration.get("process_spec") or integration.get("process_spec_json") or {}
+    base_url = spec.get("base_url", "local://deterministic")
+    if base_url.startswith("local://"):
+        text = deterministic_reply(messages)
+        for word in text.split(" "):
+            yield {"type": "chunk", "text": word + " "}
+        yield {"type": "done", "content": text, "tool_calls": []}
+        return
+
+    chat_path = spec.get("chat_path", "/v1/chat/completions")
+    model = spec.get("model", "default")
+    api_key_env = spec.get("api_key_env") or ""
+    api_key_ref = spec.get("api_key_ref") or ""
+    if not api_key_env and api_key_ref.startswith("env:"):
+        api_key_env = api_key_ref.removeprefix("env:")
+    api_key = os.environ.get(api_key_env or "ALEXANDRIA_MICRO_API_KEY", "")
+    headers = {"Accept": "text/event-stream"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    url = urllib.parse.urljoin(f"{base_url.rstrip('/')}/", chat_path.lstrip("/"))
+
+    active_messages = list(messages)
+    all_tool_records: list[dict[str, Any]] = []
+
+    for _ in range(max_rounds):
+        body = openai_compatible_body_stream(model, active_messages, chat_path, tools=tools)
+        import json as _json
+
+        # For responses API without streaming, use regular request and tokenize output
+        if "responses" in chat_path and not body.get("stream"):
+            response = request_json("POST", url, body, headers={"Authorization": headers["Authorization"]} if "Authorization" in headers else {}, timeout=120)
+            calls = parse_tool_calls(response, chat_path)
+            if calls and tools and execute_tool:
+                tool_result_messages = []
+                for call in calls:
+                    result = execute_tool(call["name"], call["arguments"])
+                    record = {**call, "result": result}
+                    all_tool_records.append(record)
+                    yield {"type": "tool_call", "tool_call_id": call.get("call_id", ""), "name": call["name"], "arguments": call.get("arguments", {})}
+                    yield {"type": "tool_result", "tool_call_id": call.get("call_id", ""), "name": call["name"], "result": result}
+                    tool_result_messages.append(tool_result_text(call["name"], result))
+                active_messages.append({
+                    "role": "user",
+                    "content": "\n\n".join(tool_result_messages) + "\n\nContinue using these Alexandria tool results. If enough information is available, answer now.",
+                })
+                continue
+            text = parse_response_text(response, chat_path)
+            # Tokenize: break into word-sized chunks for streaming feel
+            words = text.split(" ")
+            for i, word in enumerate(words):
+                yield {"type": "chunk", "text": word + (" " if i < len(words) - 1 else "")}
+            yield {"type": "done", "content": text, "tool_calls": all_tool_records}
+            return
+
+        data = _json.dumps(body).encode("utf-8")
+        req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+
+        try:
+            with urllib.request.urlopen(req, timeout=120) as resp:
+                full_text = ""
+                current_tool_calls: list[dict[str, Any]] = []
+                for raw in resp:
+                    try:
+                        line = raw.decode("utf-8", errors="replace").rstrip("\r\n")
+                    except Exception:
+                        continue
+                    if not line:
+                        continue
+                    if line.startswith("data: "):
+                        data_str = line[6:]
+                    elif line.startswith("data:"):
+                        data_str = line[5:]
+                    else:
+                        continue
+                    if data_str.strip() == "[DONE]":
+                        break
+                    try:
+                        chunk = _json.loads(data_str)
+                    except _json.JSONDecodeError:
+                        continue
+
+                    if "responses" in chat_path:
+                        # OpenAI Responses API streaming format
+                        chunk_type = chunk.get("type", "")
+                        if chunk_type == "response.output_text.delta":
+                            delta = chunk.get("delta", "")
+                            if delta:
+                                full_text += delta
+                                yield {"type": "chunk", "text": delta}
+                        elif chunk_type == "response.function_call_arguments.done":
+                            call_id = chunk.get("call_id", "")
+                            name = chunk.get("name", "")
+                            args = parse_tool_arguments(chunk.get("arguments", "{}"))
+                            current_tool_calls.append({"call_id": call_id, "name": name, "arguments": args})
+                            yield {"type": "tool_call", "tool_call_id": call_id, "name": name, "arguments": args}
+                        elif chunk_type == "response.completed":
+                            pass
+                    else:
+                        # Chat completions streaming format
+                        choices = chunk.get("choices", [])
+                        if choices:
+                            delta = choices[0].get("delta", {})
+                            content = delta.get("content", "")
+                            if content:
+                                full_text += content
+                                yield {"type": "chunk", "text": content}
+                            tc_list = delta.get("tool_calls", [])
+                            for tc in tc_list:
+                                idx = tc.get("index", 0)
+                                tc_id = tc.get("id") or ""
+                                func = tc.get("function", {})
+                                name = func.get("name") or ""
+                                args_str = func.get("arguments") or ""
+                                while len(current_tool_calls) <= idx:
+                                    current_tool_calls.append({"call_id": "", "name": "", "arguments_str": ""})
+                                if tc_id:
+                                    current_tool_calls[idx]["call_id"] = tc_id
+                                if name:
+                                    current_tool_calls[idx]["name"] = name
+                                if args_str:
+                                    current_tool_calls[idx]["arguments_str"] = current_tool_calls[idx].get("arguments_str", "") + args_str
+
+            # Process accumulated tool calls (after with block)
+            completed_calls = []
+            for tc in current_tool_calls:
+                if tc.get("name"):
+                    args = parse_tool_arguments(tc.get("arguments_str", "{}"))
+                    completed_calls.append({"call_id": tc.get("call_id", ""), "name": tc["name"], "arguments": args})
+
+            if completed_calls and tools and execute_tool:
+                tool_result_messages = []
+                for call in completed_calls:
+                    result = execute_tool(call["name"], call["arguments"])
+                    record = {**call, "result": result}
+                    all_tool_records.append(record)
+                    yield {"type": "tool_result", "tool_call_id": call["call_id"], "name": call["name"], "result": result}
+                    tool_result_messages.append(tool_result_text(call["name"], result))
+
+                if "responses" in chat_path:
+                    active_messages.append({
+                        "role": "user",
+                        "content": "\n\n".join(tool_result_messages) + "\n\nContinue using these Alexandria tool results. If enough information is available, answer now.",
+                    })
+                else:
+                    active_messages.append({"role": "assistant", "content": full_text, "tool_calls": [{"id": tc["call_id"], "function": {"name": tc["name"], "arguments": _json.dumps(tc.get("arguments", {}))}, "type": "function"} for tc in completed_calls]})
+                    for record in all_tool_records[-len(completed_calls):]:
+                        active_messages.append({"role": "tool", "tool_call_id": record["call_id"], "content": compact_tool_result(record["name"], record["result"])})
+                continue
+            yield {"type": "done", "content": full_text, "tool_calls": all_tool_records}
+            return
+
+        except urllib.error.HTTPError as exc:
+            yield {"type": "done", "content": f"Provider error: HTTP {exc.code}", "tool_calls": all_tool_records, "error": str(exc)}
+            return
+        except urllib.error.URLError as exc:
+            yield {"type": "done", "content": f"Cannot reach provider: {exc.reason}", "tool_calls": all_tool_records, "error": str(exc)}
+            return
+
+    yield {"type": "done", "content": "Tool-call loop stopped after reaching the maximum number of rounds.", "tool_calls": all_tool_records}
 
 
 def deterministic_reply(messages: list[dict[str, str]]) -> str:

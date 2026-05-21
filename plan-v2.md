@@ -159,17 +159,16 @@ C:\alexandria
 
 Stack decision:
 - Existing Alexandria core stays Python and keeps serving `127.0.0.1:8767`.
-- New harness CLI/daemon starts as a TypeScript/Node hypothesis only because stock Pi is already a TypeScript/Node CLI/TUI package.
+- New harness daemon and v0 CLI stay Python so storage, API, core/MCP access, process records, and tests stay close to the existing Alexandria implementation.
+- Pi remains a CLI UX reference, but v0 does not import Pi internals or `@earendil-works/pi-tui`. Revisit a richer TUI only after the daemon/API surface is stable.
 - SQLite remains the local operational store.
 - Go is reserved for an optional child-process runner when Windows process-tree control, sandboxing, and Docker orchestration need to harden.
 - Docker is for child agent execution profiles, not for the parent Alexandria daemon.
 
-Milestone 0 stack gate:
-- Run a hard Pi package reuse spike before committing the harness stack.
-- Pass condition: Pi parser/session/TUI primitives can be imported or vendored without pulling in Pi's tool loop, provider registry, or write/bash execution ownership.
-- If the gate passes, continue with TypeScript/Node and Pi-derived UX primitives.
-- If the gate fails, do not keep TypeScript/Node only because Pi is written in TypeScript. Fall back to a Python harness using Textual or prompt_toolkit, matching the existing Alexandria core and avoiding a long-term Pi fork.
-- If the gate partially passes, document exactly which Pi pieces are reused and which Alexandria owns before starting Milestone 1.
+Milestone 0 stack result:
+- Python v0 shipped first. The stack gate is recorded in `IMPLEMENTATION_SPEC.md`.
+- Pi/Pi-TUI reuse is deferred. Do not reintroduce it as a required v0 task.
+- The Python TUI may stay basic while the control-board spine is proven.
 
 ## Role And Scheduling Model
 
@@ -273,7 +272,7 @@ Implementation lead:
 ### Child Runner Direction
 
 The parent daemon should stay a normal host process. The child runner can harden later:
-- Node daemon creates run records and requests process launch.
+- Python daemon creates run records and requests process launch.
 - Go runner starts/stops child processes, captures stdout/stderr, tracks process groups, and reports heartbeats.
 - Docker mode is a runner profile for untrusted/experimental child runs, not a requirement for ordinary local runs.
 - For v0, direct host child processes are acceptable; design the runner interface so Go/Docker can replace the direct launcher without changing chat or provider APIs.
@@ -409,67 +408,79 @@ The link handoff is a convenience path, not a security boundary. If ChatGPT does
 
 ## Chat-First CLI Design
 
-There are two CLI layers:
-
-1. Scriptable commands for automation and tests.
-2. A chat-first TUI for daily human use.
-
-The interactive mode is the default user endpoint:
+The CLI is a first-class user interface, not a debug endpoint. The default `alexandria` command should feel closer to Codex CLI than to an admin dashboard: a compact launch card, a plain transcript, and command output shown only when the user asks for it.
 
 ```powershell
 alexandria
 ```
 
-Startup behavior:
-- checks whether the daemon is running;
-- starts the daemon if configured to auto-start;
-- checks Alexandria core health;
-- loads last-used workspace, provider role, and audience;
-- opens the last active chat or starts a new one;
-- shows active runs, pending approvals, recent briefings, and selected agent roster;
-- keeps the session open until the user exits.
+There are still two CLI layers, but they have different jobs:
+- `alexandria` is the human interface.
+- Scriptable subcommands exist for automation, tests, and integrations.
 
-The CLI should feel like a local agent desk, not a terminal menu.
+Startup does the necessary setup quietly: ensure the daemon is available if auto-start is enabled, check core health, restore workspace/model/session defaults, and open the current chat. The visible startup surface is small:
 
-```
-┌─ Alexandria ─────────────────────────────────────────────────────────────┐
-│ workspace: ivy        agent: @micro                    core: healthy       │
-├─ chat ───────────────────────────────────────────────────────────────────┤
-│ you        review the harness plan and tell me what to build first        │
-│ @micro     I would start with daemon + chat shell + briefing compile...   │
-│ system     suggested action: schedule @specialist with current briefing   │
-│ @specialist handoff queued: run_123                                       │
-├─ run run_123 ─────────────────────────────────────────────────────────────┤
-│ stdout/stderr/events stream here when a run is active                     │
-├─ composer ────────────────────────────────────────────────────────────────┤
-│ > @specialist turn this into implementation steps                          │
-└───────────────────────────────────────────────────────────────────────────┘
+```text
+>_ Alexandria (v0.x)
+
+model:      deepseek-v4-flash  fast  /model to change
+workspace:  C:\ivy
+core:       ok
 ```
 
-Primary surfaces:
+The normal transcript stays plain:
 
+```text
+› hi
+
+• Hi. What do you want to work on?
+
+› where are we on Alexandria?
+
+• I can summarize the current state, compile a briefing, or prepare a handoff
+  for a specialist. Nothing runs unless you ask.
+
+›
 ```
-Chat
-  default surface; talk to @micro, @specialist, @reviewer, or @alexandria
 
-New Run
-  can be opened explicitly, but usually launched from chat suggestions
+Status is a command, not permanent chrome:
 
-Runs
-  active/history list, watch logs, stop, inspect, open artifacts, inspect proof
+```text
+› /status
 
-Briefings
-  compile, inspect admitted/supporting/rejected metadata, open route proof
+>_ Alexandria
 
-Providers
-  add/test/auth providers, set role, budget, network/write policy
-
-Approvals
-  approve/deny queued tool or process actions
-
-Settings
-  default workspace, default role, auto-start daemon, output verbosity
+Model:       deepseek-v4-flash (fast)
+Workspace:   C:\ivy
+Core:        ok
+Daemon:      ok
+Agent:       @micro
+Session:     chat_001
+Context:     none attached
+Runs:        none active
 ```
+
+Context receipts appear only after context is attached or requested:
+
+```text
+context: brf_015 route_7af4  8 admitted  3 rejected  /context
+```
+
+Run receipts appear only when a run exists:
+
+```text
+run: run_004 codex_go_specialist running  /watch run_004
+```
+
+Interaction rules:
+- A plain message goes only to the selected/default chat role, normally `@micro`.
+- Alexandria must not fan out to multiple agents from a casual message like "where are we on this?"
+- `@specialist` creates a handoff proposal; it does not launch a process unless the user schedules it.
+- `@codex`, `@opencode`, and `@pi` target specific specialist integrations if configured, but still create handoffs first.
+- Context is compact and local to the chat flow: show the active briefing/route summary near the composer or as command output, not as a permanent right-side panel.
+- Run output appears only when a run is active or when the user opens `/watch <run_id>`.
+- Tool lists are on demand. Do not pin tools in the default layout.
+- Suggestions are allowed, but they are one-line proposals, not hidden autonomous actions.
 
 Mentions:
 - `@alexandria` routes to the harness assistant: explain state, compile briefings, inspect proofs, suggest actions.
@@ -477,53 +488,38 @@ Mentions:
 - `@specialist` prepares or schedules a handoff to OpenCode, Pi, Codex, or another external coding harness.
 - `@reviewer` critiques context quality, task framing, run outputs, and acceptance risks.
 
-Slash commands:
-- `/brief <task>` compiles an Alexandria briefing into the chat.
-- `/handoff @specialist <task>` prepares a specialist handoff from the current chat context.
-- `/handoff chatgpt <task>` creates a ChatGPT-ready prompt/link/copy page.
-- `/schedule <handoff_id>` launches the selected external specialist tool.
-- `/proof` opens the latest route proof.
-- `/runs` shows active and recent runs.
-- `/approve` opens pending approvals.
-- `/agent @micro|@specialist|@reviewer` switches default target.
-- `/workspace ivy` switches workspace.
+Common slash commands:
+- `/help`, `/status`, `/model`, `/agent`, and `/workspace` handle orientation and defaults.
+- `/brief`, `/context`, and `/proof` handle Alexandria context.
+- `/handoff`, `/schedule`, `/runs`, `/watch`, `/stop`, `/approve`, and `/deny` handle specialist work.
+- `/tools` and `/toolcalls` handle command/tool discovery and audit.
+- `/dev` opens development-only provider/server controls when launched with `--dev` or `-d`.
+- The complete command list lives in the Command And Tool Catalog below.
 
 Keyboard model:
-- `Enter` send message
-- `Shift+Enter` newline
-- `Tab` complete agent mention or slash command
-- `n` new run from current chat
-- `r` runs
-- `b` briefings
-- `p` providers
-- `a` approvals
-- `/` fuzzy command/search
-- `?` help
-- `q` quit
-
-The command center should use remembered defaults aggressively. After the first setup, the normal flow should be:
-
-```text
-alexandria
-type a message
-Enter
-accept suggested run or keep chatting
-```
+- `Enter` sends the message.
+- `Shift+Enter` inserts a newline when supported by the terminal/input layer.
+- `/` begins a slash command.
+- `Tab` completes a command, mention, model, workspace, or run id when available.
+- `Ctrl+C` cancels the current stream or exits when idle.
 
 Implementation lead:
-- Phase A: Textual or prompt_toolkit chat TUI if dependency setup is acceptable; fallback to a simple REPL only if packaging blocks progress.
-- Phase A must still persist chats, messages, briefings, and run links through the daemon API.
-- Phase B: richer panes, fuzzy search, transcript folding, agent badges, inline approvals, and proof/artifact drawers.
+- Keep the v0 TUI in Python until the daemon/API surface and command semantics settle.
+- The TUI handles terminal rendering, input, compact transcript output, and command output cards.
+- The Python daemon remains the authority for sessions, messages, briefings, handoffs, runs, approvals, events, and core access.
 - All interactive actions call the same local HTTP API as scriptable commands; no duplicated business logic in the CLI.
+- Keep `alexandria --plain` as a simple fallback and for terminals where full TUI rendering misbehaves.
 
-### Pi Packages As CLI Basis
+### Pi As CLI UX Reference
 
-Stock `pi` is both an interaction reference and a package-reuse target. The installed package is MIT licensed and exposes a TypeScript/Node CLI/TUI stack, session machinery, extensions, skills, prompt templates, themes, tools, JSON/RPC modes, and provider/model ergonomics. The fastest path is to import useful Pi packages where possible and imitate/fork only the parts that are not cleanly reusable.
+Pi is a UX reference, not a v0 dependency. The implemented v0 does not import Pi internals or `@earendil-works/pi-tui`.
 
-Reuse order:
-1. Import Pi packages and reuse parser/session/TUI primitives directly.
-2. If internals are too coupled, vendor/fork only the CLI/TUI/session layer.
-3. If both fight the architecture, mimic the UX and keep Alexandria's own implementation.
+The important split:
+- Do not import Pi's coding-agent runtime as Alexandria's agent loop.
+- Do not let Pi own tool execution, provider routing, session state, or file/process control.
+- Alexandria's daemon remains the control plane.
+
+The risky path was importing the full Pi agent and fighting its ownership model. If a future richer TUI uses Pi-derived pieces, that work must be a separate spike after v0 and must not disturb the Python daemon/API contract.
 
 Alexandria should borrow these Pi CLI ideas:
 - `alexandria` opens an interactive chat session.
@@ -540,7 +536,7 @@ What Alexandria must not copy blindly:
 - Pi's `bash`, `edit`, and `write` style capabilities map to Alexandria capability profiles and run records, not invisible direct execution.
 - Pi-like flags are frontend ergonomics. They compile into daemon API calls and ProcessSpec/tool policies.
 
-The result should feel Pi-native from the terminal, while still being Alexandria-native under the hood.
+The result should feel Pi/Codex-native from the terminal, while still being Alexandria-native under the hood.
 
 Other lightweight harnesses to steal from:
 - Aider: repo map + git-native editing/commit ergonomics.
@@ -589,6 +585,247 @@ alexandria run events <run_id> --jsonl
 ```
 
 The CLI defaults to readable human output, but every command that matters needs a machine-readable mode.
+
+## Command And Tool Catalog
+
+This catalog is the source of truth for user-visible commands and agent-callable tools. It should grow by category, not by turning the default TUI into a wall of buttons.
+
+Command visibility:
+- Normal mode prioritizes chat, `/status`, `/help`, `/new`, `/clear`, `/compact`, `/plan`, `/model`, `/agent`, `/personality`, `/workspace`, `/brief`, `/context`, `/handoff`, `/runs`, `/watch`, `/fullaccess`, `/exit`, and `/tools` in completion.
+- Advanced commands remain available but discoverable through `/help all`.
+- Dev-only commands appear only under `alexandria --dev`, `alexandria -d`, or scriptable `alexandria dev ...`.
+
+### User Commands
+
+Interactive slash commands:
+
+| Command | Purpose | Notes |
+|---|---|---|
+| `/help` | Show compact help for common commands. | `/help all` lists everything. |
+| `/status` | Show model, workspace, daemon/core health, session, active context, active runs. | Command output card, not permanent chrome. |
+| `/usage` or `/tokens` | Show context, token, and cost usage when provider data exists. | Useful before compacting or scheduling a specialist. |
+| `/doctor` | Run local health checks. | Daemon, core, DB, PATH, auth refs, integrations, event continuity. |
+| `/new [chat|session]` | Start a fresh chat/session. | Does not delete old history. |
+| `/clear [screen|context|chat]` | Clear visible transcript, detach context, or start a clean chat view. | Default should be `screen`; destructive clears require confirmation. |
+| `/compact [focus]` | Compress current chat/context into a durable summary. | Keeps long sessions usable without dumping context. |
+| `/plan [task]` | Ask Alexandria to produce a concise plan from current context. | Planning does not schedule or launch anything. |
+| `/mode [chat|plan|agent|review]` | Switch operating mode. | Controls default tool availability and response style. |
+| `/model [name]` | View or switch the active chat model/provider role. | Dev-only endpoint mutation stays under `/dev`. |
+| `/effort [level]` | View or switch reasoning/thinking level. | Provider-specific mapping; dev endpoint controls remain under `/dev`. |
+| `/agent [@role]` | View or switch default target actor. | `@micro`, `@alexandria`, `@reviewer`, `@specialist`, configured specialist aliases. |
+| `/personality [name|reset]` | View or switch the chat persona/style preset. | Affects response style only, not permissions or tool access. |
+| `/workspace [name]` | View or switch workspace. | Scriptable workspace commands handle add/remove/inspect. |
+| `/init` | Initialize Alexandria workspace metadata/instructions. | Creates or refreshes local guidance files without touching source data. |
+| `/brief <task>` | Compile an Alexandria briefing for the current task. | Attaches a compact context receipt to the chat. |
+| `/context` | Inspect active briefing, route proof pointer, admitted/rejected counts, and clear attached context. | Full rejected text is human/debug only. |
+| `/proof [route_id]` | Open the latest or selected route proof. | Provenance view, not default transcript noise. |
+| `/memory <search|list|import|feedback>` | Direct Alexandria memory operations. | Imports require explicit user approval. |
+| `/search <query>` | Search Alexandria memory and/or workspace context. | Search scope is shown in output. |
+| `/attach <file|dir|url>` | Attach a file, directory, image, or URL to the session. | Adds context intentionally. |
+| `/drop <id|all>` | Remove attached context from the session. | Frees context without deleting files. |
+| `/paste [name]` | Attach clipboard text/image as context. | Mirrors terminal coding-agent ergonomics. |
+| `/editor` | Open external editor for a long prompt. | Returns content to composer. |
+| `/map [repo|memory]` | Show repo map or Alexandria memory/neuron map. | On demand only. |
+| `/diff [target]` | Show git diff, generated patch, or run-produced diff. | Read-only view. |
+| `/review [target]` | Ask reviewer lane to critique a plan, diff, briefing, handoff, or run. | Does not edit files. |
+| `/handoff @target <task>` | Prepare a specialist handoff proposal. | Does not launch a process. |
+| `/handoff chatgpt <task>` | Build a ChatGPT-ready prompt/link/copy handoff. | Produces local prompt artifact and best-effort open link. |
+| `/schedule <handoff_id>` | Launch an approved handoff through the selected integration. | Creates a run record. |
+| `/runs` | List active and recent runs. | Hidden until requested. |
+| `/watch <run_id>` | Stream a selected run's events/output. | Uses SSE event replay. |
+| `/stop <run_id>` | Stop a running specialist process. | Records stop event and final status. |
+| `/fullaccess [on|off|status]` | Toggle explicit full-trust local capability for the current session/workspace. | Enables terminal/shell tools; shows a receipt and audit event. |
+| `/permissions [show|set]` | Inspect or adjust tool permission profile. | Friendlier surface over capability tiers. |
+| `/approvals` | List pending approvals. | `/approve` and `/deny` act on individual approvals. |
+| `/approve [approval_id]` | Approve a pending action. | Only useful when an approval exists. |
+| `/deny [approval_id]` | Deny a pending action. | Keeps audit trail. |
+| `/tools` | Show user commands and currently available agent-side tool verbs. | No permanent tool sidebar. |
+| `/toolcalls` | Show prior model/tool calls for the current session. | Audit/debug view. |
+| `/mcp <list|test|add|remove>` | Manage MCP server connections. | Used for ChatGPT/Alexandria/tool bridge setup. |
+| `/skill <list|load|create>` | Manage reusable skills/procedures. | Skill loading is explicit and auditable. |
+| `/recipe <list|run|save>` | Manage reusable workflow recipes. | For repeatable prompts and setup. |
+| `/sessions` | List recent chat sessions. | For resume/fork workflows. |
+| `/resume <session_id>` | Resume a prior chat session. | Mirrors scriptable resume flags. |
+| `/fork [session_id]` | Fork a prior chat into a new session. | Useful before risky exploration. |
+| `/copy [last|context|briefing|handoff|run]` | Copy selected output to clipboard. | Clipboard output is local only. |
+| `/export [chat|briefing|handoff|run]` | Export to Markdown, JSON, JSONL, or HTML. | Format option should be available. |
+| `/share` | Create a local/shareable transcript artifact if enabled. | Off by default; no public upload without explicit setup. |
+| `/load <file>` | Load commands or prompt content from a file. | Useful for repeatable sessions. |
+| `/save <file>` | Save reconstructable session commands/context pointers. | Avoids raw secret export. |
+| `/web <url|query>` | Fetch URL or search web when enabled. | Disabled unless web tools are configured. |
+| `/test <cmd>` | Run a verification command and attach failure output. | Requires terminal permission. |
+| `/login`, `/logout`, `/whoami` | Manage provider/auth identity. | Useful once OAuth/provider auth lands. |
+| `/update` | Check or update CLI/package versions. | Should be conservative and explicit. |
+| `/settings` | Open compact local settings. | Workspace, defaults, auto-start, verbosity. |
+| `/exit` | Exit the TUI cleanly. | Same behavior as idle `Ctrl+C`. |
+| `/dev ...` | Development-only OpenAI-compatible endpoint controls. | Hidden unless launched with `--dev` / `-d`. |
+
+Scriptable commands:
+
+| Command | Purpose |
+|---|---|
+| `alexandria` | Open the first-class transcript TUI. |
+| `alexandria "message"` | Open the TUI with an initial message. |
+| `alexandria @file "message"` | Attach files to the first message. |
+| `alexandria --print "message"` | Run one non-interactive turn and exit. |
+| `alexandria --mode text|json|jsonl|rpc ...` | Select output shape for humans, scripts, streams, or integrations. |
+| `alexandria --fullaccess` | Start the session with explicit full-trust local capability. |
+| `alexandria --ephemeral` | Run without saving session state. |
+| `alexandria --offline` | Disable startup network checks and web-backed tools. |
+| `alexandria --continue` | Continue the last session. |
+| `alexandria --resume <session_id>` | Resume a specific session. |
+| `alexandria --fork <session_id>` | Fork a prior session into a new one. |
+| `alexandria --session-dir <dir>` | Use an explicit session storage directory. |
+| `alexandria session new|list|resume|fork|clear` | Manage chat/session state. |
+| `alexandria session compact|export|share` | Compact or export session state. |
+| `alexandria plan "task"` | Produce a plan without launching work. |
+| `alexandria review <target>` | Run reviewer lane over a plan, diff, briefing, handoff, or run. |
+| `alexandria clear screen|context|chat` | Clear local UI/context/chat state according to scope. |
+| `alexandria personality list|set|reset` | Manage persona/style presets. |
+| `alexandria mode chat|plan|agent|review` | Set default operating mode. |
+| `alexandria effort off|minimal|low|medium|high|xhigh` | Set reasoning/thinking level where supported. |
+| `alexandria fullaccess on|off|status` | Manage explicit full-trust local mode. |
+| `alexandria permissions show|set|allow|deny|ask` | Inspect and update tool permission profile. |
+| `alexandria approvals list|approve|deny` | Manage approval queue. |
+| `alexandria harness start|stop|status` | Control the local daemon. |
+| `alexandria status` | Print daemon/core/workspace/model status. |
+| `alexandria doctor` | Run local diagnostics. |
+| `alexandria usage` | Print usage, token, context, and cost summary when available. |
+| `alexandria workspace add <path> --name <name>` | Register a workspace. |
+| `alexandria workspace list` | List workspaces. |
+| `alexandria workspace inspect <name>` | Show workspace config and health. |
+| `alexandria workspace use <name>` | Set default workspace. |
+| `alexandria workspace remove <name>` | Remove a workspace registration. |
+| `alexandria init` | Initialize workspace guidance/metadata. |
+| `alexandria attach <file|dir|url>` | Attach context to a session. |
+| `alexandria drop <id|all>` | Remove attached context from a session. |
+| `alexandria search <query>` | Search memory/workspace context. |
+| `alexandria memory search|list|import|feedback` | Direct Alexandria memory operations. |
+| `alexandria map repo|memory` | Generate repo map or memory/neuron map. |
+| `alexandria diff [target]` | Show git/generated/run diff. |
+| `alexandria integration add ...` | Register a model provider or specialist target. |
+| `alexandria integration auth <name>` | Configure auth refs without printing secrets. |
+| `alexandria integration list` | List configured integrations. |
+| `alexandria integration inspect <name>` | Show role, tier, executable/API shape, and health. |
+| `alexandria integration test <name>` | Run a safe health check. |
+| `alexandria integration remove <name>` | Remove an integration registration. |
+| `alexandria briefing compile ...` | Compile a briefing through Alexandria core. |
+| `alexandria briefing inspect <briefing_id>` | Inspect briefing metadata and agent-safe rendering. |
+| `alexandria handoff create ...` | Create a specialist handoff proposal. |
+| `alexandria handoff list|inspect|reject <id>` | Manage handoff proposals. |
+| `alexandria schedule <handoff_id>` | Launch a handoff as a run. |
+| `alexandria chatgpt handoff ...` | Create a ChatGPT handoff artifact. |
+| `alexandria chatgpt open <handoff_id>` | Open the ChatGPT handoff page/link. |
+| `alexandria setup chatgpt-mcp` | Generate setup guidance for exposing Alexandria tools to ChatGPT. |
+| `alexandria mcp list|test|add|remove` | Manage MCP server connections. |
+| `alexandria skill list|load|create` | Manage reusable skills/procedures. |
+| `alexandria recipe list|run|save` | Manage reusable workflow recipes. |
+| `alexandria run list` | List runs. |
+| `alexandria run watch <run_id>` | Stream run events/output. |
+| `alexandria run stop <run_id>` | Stop a run. |
+| `alexandria run inspect <run_id>` | Inspect run config, status, artifacts, and proof links. |
+| `alexandria run events <run_id>` | Print event history. |
+| `alexandria run artifacts <run_id>` | List output artifacts. |
+| `alexandria run test <cmd>` | Run verification command and attach failure output. |
+| `alexandria copy <selector>` | Copy selected output to clipboard. |
+| `alexandria export <selector> --format md|json|jsonl|html` | Export chat, briefing, handoff, run, or artifact. |
+| `alexandria auth login|logout|whoami` | Manage provider/auth identity. |
+| `alexandria update` | Check/update CLI and package versions. |
+| `alexandria db doctor` | Check SQLite schema, migrations, and event continuity. |
+| `alexandria db prune --older-than <duration>` | Prune old non-proof events after v0. |
+| `alexandria dev openai status|models|model|effort|endpoint|preset|test` | Dev-only OpenAI-compatible endpoint controls. |
+
+### Agent Tools
+
+Agent-side tools are verbs exposed to `@alexandria`, `@micro`, `@reviewer`, and future assistants through the daemon. Specialist harnesses such as Codex/OpenCode/Pi keep their own internal tools after launch; Alexandria schedules and observes them.
+
+| Tool verb | Callable by | Purpose | Default capability |
+|---|---|---|---|
+| `chat.message` | TUI/API | Persist and route a chat turn. | `chat_only` |
+| `chat.attach_briefing` | `@alexandria` | Attach a briefing snapshot to the active chat. | `read_only` |
+| `chat.suggest_handoff` | `@alexandria`, `@reviewer` | Suggest a handoff without launching it. | `read_only` |
+| `question.ask` | `@alexandria`, `@micro`, `@reviewer` | Ask the user a structured clarification question. | `chat_only` |
+| `session.compact` | `@alexandria` | Compact session/context into a durable summary. | `read_only` |
+| `session.export` | user command, `@alexandria` | Export chat/session/run artifacts. | `read_only` plus artifact write |
+| `session.share` | user command | Create local/shareable transcript artifact if enabled. | explicit user action |
+| `usage.report` | `@alexandria`, user command | Report context/tokens/cost where known. | `read_only` |
+| `diagnostics.run` | user command, `@alexandria` | Run doctor/health checks. | `read_only` |
+| `config.get` | `@alexandria`, user command | Read local settings/config. | `read_only` |
+| `config.set` | user command | Update local settings/config. | `workspace_write` or setup approval |
+| `auth.whoami` | user command | Show configured auth identity. | `read_only` |
+| `auth.login` | user command | Start provider/OAuth/API-key setup. | explicit user action |
+| `auth.logout` | user command | Remove or disable an auth binding. | explicit user action |
+| `memory.pick` | `@alexandria`, `@micro`, `@reviewer` | Retrieve task-relevant Alexandria memories. | `read_only` |
+| `memory.search` | `@alexandria`, `@micro`, `@reviewer` | Search Alexandria memories. | `read_only` |
+| `memory.list` | `@alexandria` | List available memory/source scopes. | `read_only` |
+| `memory.import` | user command, `@alexandria` after explicit approval | Import durable memories. | explicit user action |
+| `proof.get` | `@alexandria`, `@reviewer` | Fetch route proof metadata. | `read_only` |
+| `feedback.record` | `@alexandria`, `@reviewer` | Record routing/context quality feedback. | `read_only` |
+| `briefing.compile` | `@alexandria` | Call Alexandria `/packet` and render the agent-safe briefing contract. | `read_only` |
+| `briefing.inspect` | `@alexandria`, `@reviewer` | Inspect briefing metadata and proof pointers. | `read_only` |
+| `plan.create` | `@alexandria`, `@micro`, `@reviewer` | Produce a concise plan from current chat/context. | `read_only` |
+| `review.create` | `@reviewer`, user command | Critique a plan, diff, briefing, handoff, or run. | `read_only` |
+| `handoff.create` | `@alexandria`, `@reviewer`, user command | Build a specialist task packet from chat plus briefing. | `read_only` |
+| `handoff.chatgpt` | `@alexandria`, user command | Build ChatGPT prompt/link/copy artifacts. | `read_only` plus artifact write |
+| `schedule.run` | user command, explicit approval | Launch an external specialist via ProcessSpec. | `dev_agent` or higher |
+| `schedule.stop` | user command, explicit approval | Stop a scheduled process. | `dev_agent` or higher |
+| `run.inspect` | `@alexandria`, `@reviewer`, user command | Read run config, status, proof links, and artifacts. | `read_only` |
+| `run.events` | `@alexandria`, `@reviewer`, TUI | Read run/event history. | `read_only` |
+| `artifact.write` | daemon/tool router | Store generated handoff prompts, logs, and rendered outputs. | controlled daemon write |
+| `artifact.read` | `@alexandria`, `@reviewer`, user command | Read stored artifacts. | `read_only` |
+| `clipboard.read` | user command | Read clipboard text/image for `/paste`. | explicit user action |
+| `clipboard.write` | user command | Copy selected output for `/copy`. | explicit user action |
+| `editor.open` | user command | Open external editor and return composed prompt. | explicit user action |
+| `workspace.attach` | user command, `@alexandria` | Attach files, dirs, images, or URLs to current context. | `read_only` |
+| `workspace.detach` | user command, `@alexandria` | Remove attached context pointers. | `read_only` |
+| `workspace.fs.list` | `@alexandria`, `@reviewer` | List workspace files under registered roots. | `read_only` |
+| `workspace.fs.read` | `@alexandria`, `@reviewer` | Read workspace files under registered roots. | `read_only` |
+| `workspace.fs.search` | `@alexandria`, `@reviewer` | Search workspace files with `rg`-style behavior. | `read_only` |
+| `workspace.fs.write` | explicit user command or approved local tool | Write controlled harness artifacts or workspace files. | `workspace_write` |
+| `file.edit` | approved agent or user command | Targeted edit to existing file. | `workspace_write` |
+| `file.patch` | approved agent or user command | Apply structured patch/diff. | `workspace_write` |
+| `repo.map` | `@alexandria`, `@reviewer`, user command | Generate lightweight repo map. | `read_only` |
+| `diff.view` | `@alexandria`, `@reviewer`, user command | Inspect git/generated/run diff. | `read_only` |
+| `lsp.symbols` | `@alexandria`, `@reviewer` | Read code symbols if language server/index exists. | `read_only` |
+| `lsp.diagnostics` | `@alexandria`, `@reviewer` | Read diagnostics if language server/index exists. | `read_only` |
+| `terminal.exec` | `@alexandria`, `@reviewer`, approved agent | Run a one-shot local command and capture output. | `dev_agent` or `full_trust_local` |
+| `terminal.spawn` | `@alexandria`, approved agent | Start a long-running local process/PTY and stream events. | `dev_agent` or `full_trust_local` |
+| `terminal.read` | `@alexandria`, `@reviewer`, TUI | Read buffered output from a spawned terminal process. | `read_only` for existing run |
+| `terminal.write` | approved agent or user command | Send stdin to a spawned interactive process. | `dev_agent` or `full_trust_local` |
+| `terminal.stop` | approved agent or user command | Stop a spawned terminal process. | `dev_agent` or `full_trust_local` |
+| `git.status` | `@alexandria`, `@reviewer` | Show repo status. | `read_only` |
+| `git.diff` | `@alexandria`, `@reviewer` | Show diffs for review/context. | `read_only` |
+| `git.log` | `@alexandria`, `@reviewer` | Show recent commits. | `read_only` |
+| `git.show` | `@alexandria`, `@reviewer` | Inspect a specific commit/file object. | `read_only` |
+| `permissions.inspect` | `@alexandria`, user command | Show current capability/profile/tool rules. | `read_only` |
+| `permissions.set` | user command | Update capability/profile/tool rules. | explicit user action |
+| `integration.list` | `@alexandria`, user command | List model providers and specialist targets. | `read_only` |
+| `integration.test` | user command, setup flow | Test configured endpoint/executable. | `read_only` unless process launch required |
+| `integration.models` | dev mode | List models from OpenAI-compatible `/models`. | dev-only |
+| `approval.request` | daemon/tool router | Create approval records for sensitive actions. | internal |
+| `mcp.list` | `@alexandria`, user command | List configured MCP servers/tools. | `read_only` |
+| `mcp.test` | user command | Test MCP server connection/tool discovery. | `read_only` |
+| `mcp.add` | user command | Add an MCP server config. | explicit user action |
+| `mcp.remove` | user command | Remove an MCP server config. | explicit user action |
+| `skill.load` | user command, approved agent | Load a reusable skill/procedure. | `read_only` |
+| `recipe.run` | user command, approved agent | Run a reusable workflow recipe. | depends on recipe |
+| `todo.write` | `@alexandria`, `@reviewer` | Maintain visible task checklist for longer operations. | `read_only` state write |
+| `setup.chatgpt_mcp_guide` | `@alexandria`, user command | Generate local setup guide for ChatGPT MCP/App exposure. | `read_only` plus artifact write |
+| `web.search` | later or configured provider | Search the web for current docs/research. | optional integration |
+| `web.fetch` | later or configured provider | Fetch a URL into context. | optional integration |
+| `browser.open` | later | Open a URL for inspection. | optional integration |
+| `browser.screenshot` | later | Capture browser state for review. | optional integration |
+| `github.issue.read` | later | Read GitHub issue context. | optional integration |
+| `github.pr.read` | later | Read GitHub PR context. | optional integration |
+| `signal.notify` | later | Send local notification. | optional integration |
+
+Tool rules:
+- User commands are the authority for launching external work.
+- Agent tools may propose, compile, inspect, and prepare; they do not silently schedule specialists.
+- Terminal/shell tools exist. They are not part of the default `chat_only` lane; `/fullaccess on` or a trusted `dev_agent` profile makes them available.
+- Terminal tools prefer structured argv/ProcessSpec. Shell-profile commands such as PowerShell, Bash, WSL, or cmd are allowed only under explicit full-trust local mode and are always logged.
+- Any tool that writes, launches, stops, or exports beyond local-only context creates an event and, when configured, an approval.
+- `/tools` shows this catalog filtered by current mode, workspace, integration availability, and capability tier.
 
 ## Pairing Model For Website
 
@@ -826,7 +1063,7 @@ Integration credentials should not be stored in plaintext. Use Windows Credentia
 
 The `seq` column is the authoritative ordering for SSE and audit. The client stores `Last-Event-ID: {last_seq}` on reconnect; the daemon replays from `seq > last_seq`. The partial unique index on `(actor, command_id, idempotency_key)` prevents duplicate insertion if a client retries an event submission. The `actor` and `workspace_id` columns allow the frontend and TUI to filter events without joins.
 
-The chat TUI is an SSE client. It does not read process output directly. It subscribes to `/api/events/stream`, resumes with `Last-Event-ID`, and renders chat/run/handoff panes from events plus API snapshots.
+The chat TUI is an SSE client. It does not read process output directly. It subscribes to `/api/events/stream`, resumes with `Last-Event-ID`, and updates the transcript, compact run/handoff receipts, and explicit command views from events plus API snapshots.
 
 Event retention:
 - keep all events for 30 days by default;
@@ -919,30 +1156,91 @@ Routing rules:
 
 This keeps the CLI conversational without pretending every message should spawn an engineer.
 
+### Dev-Only OpenAI Endpoint Controls
+
+Alexandria needs a dev-only surface for manipulating the OpenAI-compatible model endpoint while testing cheap micro/reviewer providers. This is not part of the normal release UX and should not appear in the default TUI command list.
+
+Activation:
+- `alexandria --dev`
+- `alexandria -d`
+- optional in-chat `/dev` commands only when dev mode is active
+
+Dev mode capabilities:
+- show current OpenAI-compatible integration config;
+- list available models from the provider's `/models` endpoint when supported;
+- change active model without retyping the full `integration add` command;
+- change reasoning/effort setting where a provider supports it;
+- change `base_url`, `chat_path`, and `models_path`;
+- test the configured endpoint with a one-turn health prompt;
+- optionally launch or connect to a local OpenAI-compatible dev server with a default cheap model profile.
+
+Default dev profile:
+- model lane: `@micro`
+- preferred cheap model: DeepSeek V4 Flash or equivalent cheap OpenAI-compatible model;
+- endpoint shape: `base_url` + `chat_path` + `models_path`, not provider-specific hardcoding;
+- keys stay referenced by env var or credential ref, never shown in TUI.
+
+Example dev commands:
+
+```text
+/dev status
+/dev models
+/dev model deepseek-v4-flash
+/dev effort low
+/dev endpoint http://127.0.0.1:11434 /v1/chat/completions
+/dev preset deepseek-flash
+```
+
+Scriptable equivalents may exist for development:
+
+```powershell
+alexandria dev openai status
+alexandria dev openai models
+alexandria dev openai model deepseek-v4-flash
+alexandria dev openai effort low
+alexandria dev openai endpoint http://127.0.0.1:11434 /v1/chat/completions
+```
+
+Release rule: production/default Alexandria hides these controls behind `--dev`; normal users configure providers through setup/settings and do not see endpoint mutation commands in the main chat UI.
+
 ## Integration Router
 
 The daemon needs an integration router separate from model providers and specialist adapters.
 
-Initial integration actions:
-- `handoff.create` — build a specialist task packet from chat + briefing
-- `handoff.chatgpt` — build a ChatGPT-ready prompt/link from chat + briefing + proof summary
-- `schedule.run` — launch an external specialist via ProcessSpec
-- `schedule.stop` — stop a scheduled external process by run id
-- `fs.read` — workspace-scoped read
-- `fs.write` — gated workspace-scoped write
-- `git.status` / `git.diff` / `git.log`
-- `chat.message` — persist and route a chat turn
-- `chat.attach_briefing` — attach briefing snapshot to a chat
-- `chat.schedule_handoff` — schedule an external specialist from a chat proposal
-- `briefing.compile` — calls Alexandria /packet + renders briefing contract
-- `briefing.inspect` — shows admitted/supporting/rejected sections; full rejected text only for human/debug views
-- `proof.get` — retrieves route proof
-- `artifact.write`
-- `setup.chatgpt_mcp_guide` — generates a local setup guide for exposing Alexandria MCP to ChatGPT
+It implements the agent tool verbs from the Command And Tool Catalog. P0 router coverage:
+- `chat.message`, `chat.attach_briefing`, `chat.suggest_handoff`, `question.ask`
+- `session.compact`, `session.export`, `usage.report`, `diagnostics.run`
+- `config.get`, `config.set`, `auth.whoami`, `auth.login`, `auth.logout`
+- `memory.pick`, `memory.search`, `memory.list`, `memory.import`
+- `briefing.compile`, `briefing.inspect`
+- `proof.get`, `feedback.record`
+- `plan.create`, `review.create`
+- `handoff.create`, `handoff.chatgpt`
+- `schedule.run`, `schedule.stop`
+- `run.inspect`, `run.events`
+- `artifact.write`, `artifact.read`
+- `clipboard.read`, `clipboard.write`, `editor.open`
+- `workspace.attach`, `workspace.detach`
+- `workspace.fs.list`, `workspace.fs.read`, `workspace.fs.search`
+- `repo.map`, `diff.view`
+- `terminal.exec`, `terminal.spawn`, `terminal.read`, `terminal.write`, `terminal.stop`
+- `git.status`, `git.diff`, `git.log`, `git.show`
+- `permissions.inspect`, `permissions.set`
+- `integration.list`, `integration.test`
+- `mcp.list`, `mcp.test`, `mcp.add`, `mcp.remove`
+- `skill.load`, `recipe.run`, `todo.write`
+- `approval.request`
+- `setup.chatgpt_mcp_guide`
 
-Later tools:
-- `github.pr.read` / `github.issue.read`
-- `browser.open` / `browser.screenshot`
+Later router coverage:
+- `workspace.fs.write`
+- `file.edit`, `file.patch`
+- `session.share`
+- `integration.models`
+- `lsp.symbols`, `lsp.diagnostics`
+- `web.search`, `web.fetch`
+- `browser.open`, `browser.screenshot`
+- `github.issue.read`, `github.pr.read`
 - `signal.notify`
 
 Rule: Alexandria can prepare and schedule external work, but specialist harnesses own their own internal tools. The daemon records the schedule decision, launch profile, stdout/stderr/events, artifacts, and result links.
@@ -966,7 +1264,7 @@ Core availability behavior:
 - The daemon may start when Alexandria core is down, but enters `core_unavailable` degraded mode.
 - In degraded mode, chats, stored runs, artifacts, and settings remain readable.
 - New briefing compilation, proof lookup, and audience-export handoffs fail with clear errors until core health returns.
-- The TUI shows core status continuously and retries `/health` in the background.
+- The TUI refreshes core status for `/status`, startup, and degraded-mode receipts; it does not add a permanent health panel.
 - `alexandria status` reports both daemon status and core status.
 
 TypeScript/Python contract sync:
@@ -1199,10 +1497,9 @@ Scalability hooks for future experiments:
 
 ### Milestone 0: Skeleton
 - Create repo layout under `C:\alexandria`.
-- Add TypeScript/Node CLI entrypoint.
-- Add TypeScript/Node daemon entrypoint.
-- Spike Pi package imports for CLI args, sessions, and TUI primitives.
-- Apply the Milestone 0 stack gate: continue with TypeScript/Node only if Pi UX/session pieces can be separated cleanly from Pi tool-loop ownership; otherwise switch to Python Textual/prompt_toolkit before Milestone 1.
+- Add Python daemon entrypoint.
+- Add Python CLI/TUI entrypoint.
+- Record the Pi/Pi-TUI deferral in `IMPLEMENTATION_SPEC.md`.
 - Add shared config loader (including ProcessSpec validator).
 - Add SQLite initialization with full schema (including `integrations`, `handoffs`, `briefings`, `seq`, crash recovery fields, `audience_grants`, capability tiers, and event idempotency index).
 - Add `GET /health`.
@@ -1318,22 +1615,25 @@ Done when:
 ### Milestone 7: External Tools
 - Add git tools.
 - Add workspace fs tools.
+- Add terminal tools gated by `dev_agent` / `/fullaccess`.
+- Add attach/drop, clipboard copy/paste, export/compact, permissions, doctor, MCP, skill, recipe, repo map, diff, web fetch/search, and structured question tools.
 - Add GitHub read-only adapter.
 
 Done when:
 - Tool requests are visible, policy-checked, logged, and replayable.
+- Terminal commands can run through structured argv by default, and shell-profile commands require explicit full-trust local mode.
 
 ## Test Plan
 
 Minimum automated tests:
 - database migrations (full schema including integrations, handoffs, briefings, seq, crash recovery, audience_grants, tiers, idempotency index);
-- stack gate test result recorded before Milestone 1;
+- stack gate decision recorded before Milestone 1;
 - schema naming consistency (`integrations`, not mixed `providers`);
 - handoff lifecycle persistence and API transitions;
 - event append and projection with monotonic seq;
 - event idempotency (duplicate idempotency_key skipped);
 - SSE resume from Last-Event-ID;
-- TUI SSE client resumes from `Last-Event-ID` and renders run/handoff panes;
+- TUI SSE client resumes from `Last-Event-ID` and renders run/handoff receipts plus `/watch` output;
 - Alexandria core degraded mode: daemon starts, read-only surfaces work, briefing compile fails clearly;
 - TypeScript Alexandria client parses Python hook fixtures;
 - event retention/prune policy preserves referenced artifacts/proofs;
@@ -1342,7 +1642,19 @@ Minimum automated tests:
 - interactive setup saves default workspace/provider/audience;
 - chat persistence creates and reloads `chats` / `chat_messages`;
 - mention routing (`@micro`, `@specialist`, `@reviewer`, `@alexandria`);
-- slash command parsing (`/brief`, `/handoff`, `/schedule`, `/handoff chatgpt`, `/proof`, `/runs`, `/approve`);
+- plain chat does not fan out to multiple agents or schedule specialists without explicit user request;
+- slash command parsing (`/new`, `/clear`, `/compact`, `/plan`, `/mode`, `/personality`, `/brief`, `/handoff`, `/schedule`, `/handoff chatgpt`, `/proof`, `/memory`, `/search`, `/attach`, `/drop`, `/paste`, `/editor`, `/map`, `/diff`, `/review`, `/runs`, `/watch`, `/stop`, `/fullaccess`, `/permissions`, `/approvals`, `/approve`, `/deny`, `/mcp`, `/skill`, `/recipe`, `/copy`, `/export`, `/load`, `/save`, `/web`, `/test`, `/login`, `/logout`, `/whoami`, `/update`, `/exit`);
+- `/tools` lists available commands/tools while `/toolcalls` lists prior model tool-call history;
+- `/copy`, `/paste`, `/editor`, `/export`, and `/compact` operate without leaking secrets into artifacts;
+- `/doctor` reports daemon/core/DB/PATH/auth/integration health;
+- `/permissions` and `/approvals` reflect capability tier and approval queue state;
+- `/mcp`, `/skill`, and `/recipe` commands update local config through explicit user action;
+- `question.ask` can render structured choices in the TUI and return custom text;
+- `/fullaccess on|off|status` changes available tool verbs and emits an audit event;
+- terminal tool fixtures cover `terminal.exec`, `terminal.spawn`, `terminal.read`, `terminal.write`, and `terminal.stop`;
+- terminal shell-profile execution is denied in `chat_only` / `read_only` and allowed only in explicit full-trust local mode;
+- dev-only provider commands are hidden unless launched with `--dev` / `-d`;
+- dev-only OpenAI-compatible endpoint controls can list models, switch model, switch effort, and update endpoint against a fake provider fixture;
 - ChatGPT handoff prompt renderer with fixture briefing/proof input;
 - ChatGPT handoff local open page includes prompt preview, copy fallback, and ChatGPT-open link;
 - ChatGPT MCP setup guide renders local health, URL/tunnel, auth mode, and tool exposure checklist;
@@ -1396,8 +1708,9 @@ alexandria run inspect <run_id>
 | CLI daily UX | command-only | chat-first TUI with scriptable commands underneath |
 | Pi CLI relationship | unclear | Pi is the CLI UX basis, not the Alexandria runtime or provider by default |
 | ChatGPT integration | later handoff idea | two paths: prompt/link/copy handoff first; remote MCP/App setup guide second |
-| Harness stack | Python stdlib/uv | gated decision: TypeScript/Node only if Pi UX/session reuse is clean; otherwise Python Textual/prompt_toolkit |
+| Harness stack | Python stdlib/uv | Python daemon + Python v0 CLI/TUI; Pi remains a UX reference, not a v0 dependency |
 | Repo location | `C:\alexandria` new or inside `C:\ivy` | New `C:\alexandria` repo; Alexandria engine stays at `C:\ivy-data\alexandria` |
+| Dev provider controls | mixed with normal setup | hidden behind `alexandria --dev` / `-d`; useful for endpoint/model/effort testing, not release UX |
 | Process model | shell command_template strings | structured ProcessSpec; never `shell=True` |
 | Crash recovery | unspecified | runs table has pid, heartbeat, lease, recovery_policy; default mark_failed |
 | Capability enforcement | asserted but not modeled | capability tiers are local execution authority and are snapshotted on handoffs/runs |
@@ -1425,9 +1738,9 @@ alexandria run inspect <run_id>
 | Credential handling | plaintext risk | daemon-owned secret refs with redaction and temp-file cleanup |
 | OpenRouter | listed as provider adapter | removed; requires harness-side tool loop (future work) |
 | Website | blank-slate run dashboard | Phase 0 neuron map over existing memories first |
-| CLI UX | repeated terminal commands | `alexandria` opens persistent Pi-style chat TUI with agent mentions and run watch |
+| CLI UX | repeated terminal commands | `alexandria` opens a minimal Codex/Pi-style transcript TUI with agent mentions and on-demand run watch |
 | Chat data | absent | `chats` and `chat_messages` tables linked to briefings and runs |
-| Harness stack | Python-only | hard Pi reuse gate before committing to TypeScript/Node |
+| Harness stack | Python-only | Python daemon plus Python v0 CLI/TUI; richer Pi-inspired TUI deferred |
 | Policy model | restrictive grants | editable capability tiers, audited; trusted local runs can be powerful |
 | Cheap model path | unclear | OpenAI-compatible provider first for DeepSeek/OpenRouter/local endpoints |
 | Child isolation | implied parent concern | optional Go/Docker runner for child processes, not parent daemon |

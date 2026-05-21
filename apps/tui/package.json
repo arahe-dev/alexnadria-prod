@@ -1,0 +1,14 @@
+{
+  "name": "alexandria-tui",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "check": "node --check src/index.js src/daemon-client.js src/tui-layout.js"
+  },
+  "dependencies": {
+    "@earendil-works/pi-tui": "file:C:/Users/arahe/AppData/Roaming/npm/node_modules/@earendil-works/pi-coding-agent/node_modules/@earendil-works/pi-tui",
+    "chalk": "^5.5.0"
+  }
+}

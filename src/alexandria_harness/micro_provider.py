@@ -28,14 +28,46 @@ def chat_with_micro(integration: dict | None, messages: list[dict[str, str]]) ->
     response = request_json(
         "POST",
         url,
-        {"model": model, "messages": messages, "stream": False},
+        openai_compatible_body(model, messages, chat_path),
         headers=headers,
         timeout=30,
     )
+    if "responses" in chat_path:
+        return parse_responses_api_text(response)
     try:
         return response["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError) as exc:
         raise RuntimeError(f"OpenAI-compatible provider returned an unexpected response: {response}") from exc
+
+
+def openai_compatible_body(model: str, messages: list[dict[str, str]], chat_path: str) -> dict[str, Any]:
+    if "responses" in chat_path:
+        return {"model": model, "input": messages_to_prompt(messages), "store": False}
+    return {"model": model, "messages": messages, "stream": False}
+
+
+def messages_to_prompt(messages: list[dict[str, str]]) -> str:
+    lines = []
+    for message in messages:
+        role = message.get("role", "user")
+        content = message.get("content", "")
+        if content:
+            lines.append(f"{role.upper()}:\n{content}")
+    return "\n\n".join(lines).strip()
+
+
+def parse_responses_api_text(response: dict[str, Any]) -> str:
+    if isinstance(response.get("output_text"), str):
+        return response["output_text"]
+    output = response.get("output") or []
+    chunks: list[str] = []
+    for item in output:
+        for content in item.get("content", []) if isinstance(item, dict) else []:
+            if isinstance(content, dict) and isinstance(content.get("text"), str):
+                chunks.append(content["text"])
+    if chunks:
+        return "\n".join(chunks)
+    raise RuntimeError(f"OpenAI-compatible responses provider returned an unexpected response: {response}")
 
 
 def deterministic_reply(messages: list[dict[str, str]]) -> str:

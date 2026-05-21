@@ -219,6 +219,28 @@ class HarnessServerCase(unittest.TestCase):
         self.assertEqual(cli.returncode, 0, cli.stderr)
         self.assertIn("custom micro says: cli custom server", cli.stdout)
 
+    def test_openai_compatible_responses_provider(self) -> None:
+        fake = FakeResponsesServer()
+        fake.start()
+        self.addCleanup(fake.stop)
+        os.environ["ALEXANDRIA_MICRO_API_KEY"] = "fake-secret"
+        self.client.create_integration(
+            kind="openai_compatible",
+            id="micro_default",
+            role="micro",
+            base_url=fake.base_url,
+            chat_path="/v1/responses",
+            model="fake-responses-model",
+            api_key_env="ALEXANDRIA_MICRO_API_KEY",
+        )
+        chat = self.client.create_chat("responses provider")
+        reply = self.client.post_message(chat["chat"]["id"], "@micro hello responses server")
+        self.assertEqual(reply["assistant_message"]["actor"], "@micro")
+        self.assertIn("responses micro saw context", reply["assistant_message"]["content"])
+        self.assertEqual(fake.last_body["model"], "fake-responses-model")
+        self.assertIn("Fixture admitted context for: hello responses server", fake.last_body["input"])
+        self.assertIn("USER:\nhello responses server", fake.last_body["input"])
+
     def test_chatgpt_handoff_prompt_page_artifact_and_setup_guide(self) -> None:
         chat = self.client.create_chat("chatgpt handoff")
         chat_id = chat["chat"]["id"]
@@ -375,6 +397,56 @@ class FakeOpenAIServer:
     @property
     def last_authorization(self) -> str | None:
         return FakeOpenAIHandler.last_authorization
+
+    def start(self) -> None:
+        self.thread.start()
+
+    def stop(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=5)
+
+
+class FakeResponsesHandler(BaseHTTPRequestHandler):
+    last_body: dict | None = None
+
+    def log_message(self, format: str, *args) -> None:  # noqa: A002
+        return
+
+    def do_POST(self) -> None:
+        if self.path != "/v1/responses":
+            self.send_error(404)
+            return
+        length = int(self.headers.get("Content-Length") or "0")
+        body = json.loads(self.rfile.read(length).decode("utf-8"))
+        FakeResponsesHandler.last_body = body
+        payload = {
+            "output": [
+                {
+                    "type": "message",
+                    "role": "assistant",
+                    "content": [{"type": "output_text", "text": "responses micro saw context"}],
+                }
+            ]
+        }
+        raw = json.dumps(payload).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+
+class FakeResponsesServer:
+    def __init__(self) -> None:
+        FakeResponsesHandler.last_body = None
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), FakeResponsesHandler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.base_url = f"http://127.0.0.1:{self.server.server_port}"
+
+    @property
+    def last_body(self) -> dict:
+        return FakeResponsesHandler.last_body or {}
 
     def start(self) -> None:
         self.thread.start()

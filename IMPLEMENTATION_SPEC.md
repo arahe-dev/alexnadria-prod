@@ -1,6 +1,6 @@
 # Alexandria CLI Harness Implementation Spec
 
-Status: active v0 implementation
+Status: active plan-v2 CLI MVP implementation
 
 ## Stack Gate Decision
 
@@ -10,7 +10,7 @@ Pi is present on the machine and remains the CLI interaction reference, but the 
 
 ## Target Slice
 
-This implementation targets the minimum useful product loop:
+This implementation targets the CLI-first control-board loop in `plan-v2.md`:
 
 1. `alexandria setup`
 2. `alexandria`
@@ -20,15 +20,18 @@ This implementation targets the minimum useful product loop:
 6. Schedule one structured `local-command` specialist run.
 7. Capture stdout/stderr, events, run state, and artifacts.
 8. `alexandria --continue` shows the same chat, briefing, handoff, and run.
+9. Configure and test an OpenAI-compatible `@micro` provider.
+10. Create ChatGPT handoff prompt artifacts and print the MCP setup guide.
+11. Expose the same surfaces through programmatic daemon APIs.
 
 ## Non-Goals For This Slice
 
 - Website UI.
 - Go or Docker child runner.
 - Real OpenCode/Codex adapter.
-- ChatGPT handoff.
-- Approval workflow.
-- External audience grants.
-- Tool router.
+- Autonomous ChatGPT send.
+- Full approval decision workflow beyond pending-list/readiness plumbing.
+- External audience grants beyond fail-closed local-agent briefing behavior.
+- Tool router execution beyond schema/API scaffolding.
 
 These are v0.1+ once the CLI harness spine is proven.

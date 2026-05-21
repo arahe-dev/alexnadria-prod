@@ -2,16 +2,16 @@
 
 Local CLI-first harness for Alexandria context admission.
 
-This repository currently implements the v0 command-line spine:
+This repository implements the plan-v2 CLI MVP spine:
 
 - local daemon on `127.0.0.1:8795`
-- SQLite persistence under `data/`
+- plan-v2 SQLite persistence under `data/`
 - chat sessions and `alexandria --continue`
-- deterministic local micro provider with OpenAI-compatible provider support
+- deterministic local micro provider plus configurable OpenAI-compatible provider support
 - Alexandria `/packet` briefing renderer
-- handoff records
+- local and ChatGPT handoff records
 - structured `local-command` specialist runs
-- stdout/stderr event capture and replay
+- stdout/stderr event capture, SSE replay, audit events, and artifacts
 
 ## Quick Start
 
@@ -27,6 +27,7 @@ what should we build first?
 /brief daemon spine
 /handoff local "echo hello with this briefing"
 /schedule hnd_001
+/handoff chatgpt "critique this briefing"
 /runs
 /q
 ```
@@ -57,6 +58,11 @@ python scripts\smoke_minimum_flow.py
 .\alexandria.cmd schedule hnd_001
 .\alexandria.cmd run events run_001
 .\alexandria.cmd run inspect run_001
+.\alexandria.cmd artifact inspect art_001
+.\alexandria.cmd audit list
+.\alexandria.cmd chatgpt handoff --briefing brf_001 --task "critique this briefing"
+.\alexandria.cmd chatgpt copy cgpt_001
+.\alexandria.cmd setup chatgpt-mcp
 ```
 
 ## OpenAI-Compatible Micro Provider
@@ -65,6 +71,22 @@ The default `micro_default` integration is deterministic and local so tests work
 
 ```powershell
 .\alexandria.cmd integration add openai-compatible --id micro_default --role micro --base-url http://127.0.0.1:11434 --chat-path /v1/chat/completions --model model-name --api-key-env ALEXANDRIA_MICRO_API_KEY
+```
+
+The automated suite includes a fake OpenAI-compatible HTTP server and verifies that both the API and CLI `@micro` chat path call `/v1/chat/completions`.
+
+## First-Run Setup Flags
+
+```powershell
+.\alexandria.cmd setup `
+  --workspace-root C:\ivy `
+  --workspace-name ivy `
+  --micro-base-url http://127.0.0.1:11434 `
+  --micro-model model-name `
+  --micro-api-key-env ALEXANDRIA_MICRO_API_KEY `
+  --specialist-executable powershell `
+  --specialist-args -NoProfile -Command "Write-Output hello" `
+  --test
 ```
 
 ## Runtime Data

@@ -1,16 +1,19 @@
 from __future__ import annotations
 
 import os
+import json
 import subprocess
 import sys
 import tempfile
 import threading
 import unittest
-from http.server import ThreadingHTTPServer
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from alexandria_harness.client import HarnessClient
 from alexandria_harness.config import HarnessPaths
+from alexandria_harness.http import HttpError
 from alexandria_harness.server import HarnessApp, make_handler
 
 
@@ -140,6 +143,163 @@ class HarnessServerCase(unittest.TestCase):
         self.assertIn("event: workspace.saved", stream)
         self.assertIn("event: briefing.compiled", stream)
 
+    def test_full_plan_v2_schema_is_initialized(self) -> None:
+        tables = {
+            row["name"]
+            for row in self.app.conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
+        }
+        for table in {
+            "schema_migrations",
+            "workspaces",
+            "integrations",
+            "chats",
+            "chat_messages",
+            "briefings",
+            "handoffs",
+            "chatgpt_handoffs",
+            "runs",
+            "events",
+            "tool_calls",
+            "artifacts",
+            "approvals",
+            "audit_events",
+            "audience_grants",
+        }:
+            self.assertIn(table, tables)
+        versions = {
+            row["version"]
+            for row in self.app.conn.execute("SELECT version FROM schema_migrations").fetchall()
+        }
+        self.assertIn(1, versions)
+        self.assertIn(2, versions)
+
+    def test_custom_openai_compatible_provider_drives_micro_chat_and_cli(self) -> None:
+        fake = FakeOpenAIServer()
+        fake.start()
+        self.addCleanup(fake.stop)
+        os.environ["ALEXANDRIA_MICRO_API_KEY"] = "fake-secret"
+        self.client.create_integration(
+            kind="openai_compatible",
+            id="micro_default",
+            role="micro",
+            base_url=fake.base_url,
+            chat_path="/v1/chat/completions",
+            model="fake-custom-model",
+            api_key_env="ALEXANDRIA_MICRO_API_KEY",
+        )
+
+        probe = self.client.test_integration("micro_default")
+        self.assertTrue(probe["ok"])
+        self.assertEqual(probe["reply"], "custom micro says: status")
+        self.assertEqual(fake.last_body["model"], "fake-custom-model")
+        self.assertEqual(fake.last_authorization, "Bearer fake-secret")
+
+        chat = self.client.create_chat("custom micro")
+        reply = self.client.post_message(chat["chat"]["id"], "@micro hello custom server")
+        self.assertEqual(reply["assistant_message"]["actor"], "@micro")
+        self.assertIn("custom micro says: hello custom server", reply["assistant_message"]["content"])
+
+        env = self._cli_env()
+        env["ALEXANDRIA_MICRO_API_KEY"] = "fake-secret"
+        cli = subprocess.run(
+            [sys.executable, "-m", "alexandria_harness", "--print", "@micro cli custom server"],
+            cwd=self.root,
+            env=env,
+            text=True,
+            capture_output=True,
+            timeout=30,
+        )
+        self.assertEqual(cli.returncode, 0, cli.stderr)
+        self.assertIn("custom micro says: cli custom server", cli.stdout)
+
+    def test_chatgpt_handoff_prompt_page_artifact_and_setup_guide(self) -> None:
+        chat = self.client.create_chat("chatgpt handoff")
+        chat_id = chat["chat"]["id"]
+        self.client.post_message(chat_id, "/brief daemon spine")
+        reply = self.client.post_message(chat_id, '/handoff chatgpt "critique the daemon plan"')
+        self.assertIn("Created ChatGPT handoff cgpt_001", reply["assistant_message"]["content"])
+
+        handoff = self.client.get_chatgpt_handoff("cgpt_001")
+        self.assertEqual(handoff["briefing_id"], "brf_001")
+        self.assertEqual(handoff["route_id"], "route_001")
+        prompt = self.client.chatgpt_prompt("cgpt_001")
+        self.assertIn("You are ChatGPT helping with Alexandria.", prompt)
+        self.assertIn("Context admitted by Alexandria:", prompt)
+        self.assertIn("Rejected context metadata:", prompt)
+        self.assertIn("route_id=route_001", prompt)
+
+        page = self.client.chatgpt_open_page("cgpt_001")
+        self.assertIn("Copy prompt", page)
+        self.assertIn("MCP setup guide", page)
+        artifact = self.client.artifact(handoff["artifact"]["id"])
+        self.assertEqual(artifact["kind"], "chatgpt_prompt")
+        self.assertIn("critique the daemon plan", artifact["content"])
+
+        guide = self.client.setup_chatgpt_mcp_guide()
+        self.assertIn("Alexandria ChatGPT MCP Setup Guide", guide["markdown"])
+        self.assertIn("Local MCP bridge", guide["markdown"])
+
+        audit_types = {event["event_type"] for event in self.client.audit(50)["audit_events"]}
+        self.assertIn("chatgpt.handoff.created", audit_types)
+        self.assertIn("chatgpt.handoff.copied", audit_types)
+        self.assertIn("chatgpt.handoff.opened", audit_types)
+
+    def test_chat_mentions_workspace_agent_approve_and_budget_rejection(self) -> None:
+        self.client.create_workspace(id="workspace_demo", name="demo", root_path=str(self.root))
+        self.client.create_integration(
+            kind="openai_compatible",
+            id="reviewer_demo",
+            role="reviewer",
+            base_url="local://deterministic",
+            model="deterministic-reviewer",
+        )
+        self.client.create_integration(
+            kind="local_command",
+            id="quota_command",
+            role="specialist",
+            executable="powershell",
+            args=["-NoProfile", "-Command", "Write-Output quota"],
+            cwd=str(self.root),
+            weekly_budget=0,
+        )
+
+        chat = self.client.create_chat("routing")
+        chat_id = chat["chat"]["id"]
+        self.assertIn("Workspace set to workspace_demo", self.client.post_message(chat_id, "/workspace workspace_demo")["assistant_message"]["content"])
+        self.assertIn("Default agent set to @specialist", self.client.post_message(chat_id, "/agent @specialist")["assistant_message"]["content"])
+        proposed = self.client.post_message(chat_id, "inspect the workspace")
+        self.assertIn("Specialist handoff proposed: hnd_001", proposed["assistant_message"]["content"])
+        self.assertIn("No pending approvals", self.client.post_message(chat_id, "/approve")["assistant_message"]["content"])
+
+        reviewer = self.client.post_message(chat_id, "@reviewer status")
+        self.assertEqual(reviewer["assistant_message"]["actor"], "@reviewer")
+        self.assertIn("harness", reviewer["assistant_message"]["content"])
+
+        limited = self.client.create_handoff(workspace_id="workspace_demo", target="quota_command", task="budget check")
+        with self.assertRaises(HttpError) as raised:
+            self.client.schedule(limited["id"])
+        self.assertEqual(raised.exception.status, 403)
+        self.assertIn("budget exhausted", str(raised.exception.body))
+
+    def test_run_artifacts_and_sse_resume(self) -> None:
+        chat = self.client.create_chat("artifacts")
+        chat_id = chat["chat"]["id"]
+        self.client.post_message(chat_id, "/brief daemon spine")
+        self.client.post_message(chat_id, '/handoff local "echo hello with this briefing"')
+        self.client.post_message(chat_id, "/schedule hnd_001")
+        run = self.client.get_run("run_001")
+        kinds = {artifact["kind"] for artifact in run["artifacts"]}
+        for kind in {"briefing_json", "packet_json", "proof_json", "stdout", "stderr", "final", "request", "events", "files_changed"}:
+            self.assertIn(kind, kinds)
+        final_artifact = next(item for item in run["artifacts"] if item["kind"] == "final")
+        final = self.client.artifact(final_artifact["id"])
+        self.assertEqual(final["content"].strip(), "hello")
+
+        first_event_seq = run["events"][0]["seq"]
+        resumed = self._read_stream(last_event_id=first_event_seq)
+        self.assertNotIn(f"id: {first_event_seq}\n", resumed)
+        self.assertIn("event: run.started", resumed)
+
     def _cli_env(self) -> dict[str, str]:
         env = os.environ.copy()
         env["PYTHONPATH"] = f"{self.root / 'src'};{env.get('PYTHONPATH', '')}"
@@ -148,11 +308,74 @@ class HarnessServerCase(unittest.TestCase):
         env["ALEXANDRIA_CORE_URL"] = "fixture://local"
         return env
 
-    def _read_stream(self) -> str:
-        import urllib.request
-
-        with urllib.request.urlopen(f"{self.base_url}/api/events/stream", timeout=5) as response:
+    def _read_stream(self, last_event_id: int | None = None) -> str:
+        request = urllib.request.Request(f"{self.base_url}/api/events/stream")
+        if last_event_id is not None:
+            request.add_header("Last-Event-ID", str(last_event_id))
+        with urllib.request.urlopen(request, timeout=5) as response:
             return response.read().decode("utf-8")
+
+
+class FakeOpenAIHandler(BaseHTTPRequestHandler):
+    last_body: dict | None = None
+    last_authorization: str | None = None
+
+    def log_message(self, format: str, *args) -> None:  # noqa: A002
+        return
+
+    def do_GET(self) -> None:
+        if self.path == "/v1/models":
+            self._send_json({"data": [{"id": "fake-custom-model"}]})
+            return
+        self.send_error(404)
+
+    def do_POST(self) -> None:
+        if self.path != "/v1/chat/completions":
+            self.send_error(404)
+            return
+        length = int(self.headers.get("Content-Length") or "0")
+        body = json.loads(self.rfile.read(length).decode("utf-8"))
+        FakeOpenAIHandler.last_body = body
+        FakeOpenAIHandler.last_authorization = self.headers.get("Authorization")
+        last_user = ""
+        for message in reversed(body.get("messages", [])):
+            if message.get("role") == "user":
+                last_user = message.get("content", "")
+                break
+        self._send_json({"choices": [{"message": {"content": f"custom micro says: {last_user}"}}]})
+
+    def _send_json(self, body: dict) -> None:
+        payload = json.dumps(body).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
+
+class FakeOpenAIServer:
+    def __init__(self) -> None:
+        FakeOpenAIHandler.last_body = None
+        FakeOpenAIHandler.last_authorization = None
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), FakeOpenAIHandler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.base_url = f"http://127.0.0.1:{self.server.server_port}"
+
+    @property
+    def last_body(self) -> dict:
+        return FakeOpenAIHandler.last_body or {}
+
+    @property
+    def last_authorization(self) -> str | None:
+        return FakeOpenAIHandler.last_authorization
+
+    def start(self) -> None:
+        self.thread.start()
+
+    def stop(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=5)
 
 
 if __name__ == "__main__":

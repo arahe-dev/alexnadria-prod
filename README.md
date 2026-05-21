@@ -12,7 +12,8 @@ This repository implements the plan-v2 CLI MVP spine:
 - daemon-executed read-only Alexandria model tools: status, search, list, packet pick, and proof lookup
 - Alexandria `/packet` briefing renderer
 - local and ChatGPT handoff records
-- structured `local-command` specialist runs
+- structured `local-command`, `codex_go`, `opencode_go`, `pi`, and `codex` specialist runs
+- approval-gated specialist scheduling and interrupted-run recovery
 - stdout/stderr event capture, SSE replay, audit events, and artifacts
 
 ## Quick Start
@@ -61,6 +62,7 @@ python scripts\smoke_minimum_flow.py
 .\alexandria.cmd schedule hnd_001
 .\alexandria.cmd run events run_001
 .\alexandria.cmd run inspect run_001
+.\alexandria.cmd approval list
 .\alexandria.cmd artifact inspect art_001
 .\alexandria.cmd audit list
 .\alexandria.cmd chatgpt handoff --briefing brf_001 --task "critique this briefing"
@@ -87,6 +89,24 @@ $env:OPENCODE_GO_PROXY_KEY = Get-Content C:\Users\arahe\.codex\tmp\opencode-go-p
 ```
 
 Tool calls are stored in SQLite, emitted as events, and visible on resume or with `/tools`.
+
+## Specialist Targets
+
+The harness schedules external specialists through structured ProcessSpec records. It does not own their internal tool loops.
+
+```powershell
+.\alexandria.cmd integration add codex-go --id codex_go_specialist --role specialist --executable C:\Users\arahe\bin\codex-go.cmd --model minimax-m2.5 --network full --write-mode workspace_only
+.\alexandria.cmd handoff create --target codex_go_specialist --task "Reply exactly OK-ALEXANDRIA-SPECIALIST and do not edit files."
+.\alexandria.cmd schedule hnd_001
+.\alexandria.cmd run watch run_001
+```
+
+Use `--approval-required` on an integration to force `approval.requested` before a run starts:
+
+```powershell
+.\alexandria.cmd approval list
+.\alexandria.cmd approval approve apv_001
+```
 
 ## First-Run Setup Flags
 

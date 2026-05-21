@@ -52,8 +52,9 @@ class HarnessClient:
     def reject_handoff(self, handoff_id: str, reason: str | None = None) -> dict:
         return request_json("POST", f"{self.base_url}/api/handoffs/{handoff_id}/reject", {"reason": reason}, timeout=10)
 
-    def schedule(self, handoff_id: str) -> dict:
-        return request_json("POST", f"{self.base_url}/api/handoffs/{handoff_id}/schedule", {}, timeout=60)
+    def schedule(self, handoff_id: str, approval_id: str | None = None) -> dict:
+        body = {"approval_id": approval_id} if approval_id else {}
+        return request_json("POST", f"{self.base_url}/api/handoffs/{handoff_id}/schedule", body, timeout=60)
 
     def get_run(self, run_id: str) -> dict:
         return request_json("GET", f"{self.base_url}/api/runs/{run_id}", timeout=10)
@@ -63,6 +64,18 @@ class HarnessClient:
 
     def stop_run(self, run_id: str) -> dict:
         return request_json("POST", f"{self.base_url}/api/runs/{run_id}/stop", {}, timeout=10)
+
+    def approvals(self, status: str | None = None, limit: int = 100) -> dict:
+        suffix = f"?limit={limit}"
+        if status:
+            suffix += f"&status={status}"
+        return request_json("GET", f"{self.base_url}/api/approvals{suffix}", timeout=10)
+
+    def approve(self, approval_id: str) -> dict:
+        return request_json("POST", f"{self.base_url}/api/approvals/{approval_id}/approve", {}, timeout=60)
+
+    def reject_approval(self, approval_id: str) -> dict:
+        return request_json("POST", f"{self.base_url}/api/approvals/{approval_id}/reject", {}, timeout=10)
 
     def workspaces(self) -> dict:
         return request_json("GET", f"{self.base_url}/api/workspaces", timeout=10)

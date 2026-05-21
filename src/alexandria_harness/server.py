@@ -25,7 +25,7 @@ from .db import (
     rows_to_dicts,
 )
 from .micro_provider import chat_with_micro, chat_with_micro_tools
-from .runner import schedule_local_run
+from .runner import recover_interrupted_runs, schedule_local_run
 from .util import compact_json, utc_now
 
 
@@ -44,6 +44,7 @@ class HarnessApp:
         self.core = AlexandriaClient(self.state.get("core_base_url") or core_url())
         self.lock = threading.RLock()
         self.shutdown_callback = None
+        recover_interrupted_runs(self.conn)
 
     def health(self) -> dict:
         core = {}
@@ -208,7 +209,21 @@ class HarnessApp:
                 parts = content.split(maxsplit=1)
                 if len(parts) < 2:
                     raise ApiError(400, "usage: /schedule <handoff_id>")
-                run = self.schedule_handoff(parts[1].strip())
+                result = self.schedule_handoff(parts[1].strip())
+                if result.get("kind") == "approval_required":
+                    approval = result["approval"]
+                    reply = f"Approval required: {approval['id']}.\nApprove with /approve {approval['id']}."
+                    assistant = insert_chat_message(
+                        self.conn,
+                        chat_id=chat_id,
+                        role="assistant",
+                        actor="@alexandria",
+                        content=reply,
+                        metadata={"action": "approval.required", "approval_id": approval["id"]},
+                    )
+                    self.conn.commit()
+                    return {"user_message": user_message, "assistant_message": assistant, "chat": self.get_chat(chat_id)}
+                run = result
                 reply = f"Run {run['id']} started.\nRun {run['status']}."
                 assistant = insert_chat_message(
                     self.conn,
@@ -240,8 +255,17 @@ class HarnessApp:
                     reply = f"Proof {route_id}: {decision}"
                 assistant = insert_chat_message(self.conn, chat_id=chat_id, role="assistant", actor="@alexandria", content=reply)
             elif content.startswith("/approve"):
-                approvals = rows_to_dicts(self.conn.execute("SELECT * FROM approvals WHERE status = 'pending' ORDER BY created_at").fetchall())
-                reply = "No pending approvals." if not approvals else "\n".join(f"{item['id']} {item['action_type']} run={item.get('run_id')}" for item in approvals)
+                approval_id = content.removeprefix("/approve").strip()
+                if approval_id:
+                    decision = self.decide_approval(approval_id, "approved", actor="user")
+                    if decision.get("run"):
+                        run = decision["run"]
+                        reply = f"Approved {approval_id}.\nRun {run['id']} started.\nRun {run['status']}."
+                    else:
+                        reply = f"Approved {approval_id}."
+                else:
+                    approvals = self.list_approvals(status="pending")["approvals"]
+                    reply = "No pending approvals." if not approvals else "\n".join(f"{item['id']} {item['action_type']} handoff={item['request'].get('handoff_id')}" for item in approvals)
                 assistant = insert_chat_message(self.conn, chat_id=chat_id, role="assistant", actor="@alexandria", content=reply)
             elif content.startswith("/tools"):
                 tool_calls = rows_to_dicts(
@@ -963,7 +987,7 @@ button, a.button {{ display: inline-block; margin: 8px 8px 8px 0; padding: 8px 1
         )
         return {"markdown": markdown, "health": health, "mcp_url": mcp_url, "public_url": public_url}
 
-    def schedule_handoff(self, handoff_id: str) -> dict:
+    def schedule_handoff(self, handoff_id: str, approval_id: str | None = None) -> dict:
         with self.lock:
             handoff = self.get_handoff(handoff_id)
             integration = row_to_dict(
@@ -979,17 +1003,134 @@ button, a.button {{ display: inline-block; margin: 8px 8px 8px 0; padding: 8px 1
                 self.conn.commit()
                 raise ApiError(403, f"integration budget exhausted: {integration['id']}")
             briefing = self.get_briefing(handoff["briefing_id"]) if handoff.get("briefing_id") else None
+            process_spec = integration.get("process_spec") or {}
+            if process_spec.get("approval_required") and not self._has_schedule_approval(handoff_id, approval_id):
+                approval = self._request_schedule_approval(handoff, integration, process_spec)
+                return {"kind": "approval_required", "approval": approval, "handoff": self.get_handoff(handoff_id)}
             now = utc_now()
             self.conn.execute("UPDATE handoffs SET status = 'scheduled', scheduled_at = ? WHERE id = ?", (now, handoff_id))
             append_event(self.conn, "handoff.scheduled", {"handoff_id": handoff_id}, handoff_id=handoff_id, workspace_id=handoff["workspace_id"])
             append_audit(self.conn, "handoff.scheduled", {"handoff_id": handoff_id, "integration_id": integration["id"]})
             self.conn.commit()
-            if integration["kind"] != "local_command":
-                raise ApiError(400, "only local_command scheduling is implemented in this slice")
+            if integration["kind"] not in {"local_command", "opencode_go", "codex_go", "pi", "codex"}:
+                raise ApiError(400, f"integration kind cannot be scheduled: {integration['kind']}")
             run = schedule_local_run(self.conn, self.paths, handoff, integration, briefing)
             self.conn.execute("UPDATE integrations SET runs_this_week = COALESCE(runs_this_week, 0) + 1, updated_at = ? WHERE id = ?", (utc_now(), integration["id"]))
             self.conn.commit()
             return run
+
+    def _has_schedule_approval(self, handoff_id: str, approval_id: str | None = None) -> bool:
+        if approval_id:
+            row = self.conn.execute(
+                """
+                SELECT * FROM approvals
+                WHERE id = ? AND status = 'approved'
+                """,
+                (approval_id,),
+            ).fetchone()
+            approval = row_to_dict(row)
+            return bool(approval and (approval.get("request") or {}).get("handoff_id") == handoff_id)
+        row = self.conn.execute(
+            """
+            SELECT * FROM approvals
+            WHERE action_type = 'schedule_handoff' AND status = 'approved'
+            ORDER BY decided_at DESC LIMIT 1
+            """
+        ).fetchone()
+        approval = row_to_dict(row)
+        return bool(approval and (approval.get("request") or {}).get("handoff_id") == handoff_id)
+
+    def _request_schedule_approval(self, handoff: dict, integration: dict, process_spec: dict) -> dict:
+        existing = row_to_dict(
+            self.conn.execute(
+                """
+                SELECT * FROM approvals
+                WHERE action_type = 'schedule_handoff' AND status = 'pending' AND request_json LIKE ?
+                ORDER BY created_at DESC LIMIT 1
+                """,
+                (f"%{handoff['id']}%",),
+            ).fetchone()
+        )
+        if existing:
+            return existing
+        approval_id = next_id(self.conn, "approvals", "apv")
+        request = {
+            "handoff_id": handoff["id"],
+            "workspace_id": handoff["workspace_id"],
+            "integration_id": integration["id"],
+            "target_kind": integration["kind"],
+            "task": handoff["task"],
+            "process_spec": {
+                "executable": process_spec.get("executable"),
+                "args": process_spec.get("args") or [],
+                "cwd": process_spec.get("cwd"),
+                "write_mode": process_spec.get("write_mode"),
+                "network_mode": process_spec.get("network_mode"),
+                "prompt_mode": process_spec.get("prompt_mode"),
+            },
+        }
+        self.conn.execute(
+            """
+            INSERT INTO approvals(id, run_id, action_type, request_json, status, created_at)
+            VALUES (?, NULL, 'schedule_handoff', ?, 'pending', ?)
+            """,
+            (approval_id, compact_json(request), utc_now()),
+        )
+        self.conn.execute("UPDATE handoffs SET status = 'approval_required' WHERE id = ?", (handoff["id"],))
+        append_event(
+            self.conn,
+            "approval.requested",
+            {"approval_id": approval_id, "handoff_id": handoff["id"], "integration_id": integration["id"]},
+            handoff_id=handoff["id"],
+            workspace_id=handoff["workspace_id"],
+        )
+        append_audit(self.conn, "approval.requested", {"approval_id": approval_id, "handoff_id": handoff["id"], "integration_id": integration["id"]})
+        self.conn.commit()
+        return row_to_dict(self.conn.execute("SELECT * FROM approvals WHERE id = ?", (approval_id,)).fetchone())
+
+    def list_approvals(self, status: str | None = None, limit: int = 100) -> dict:
+        if status:
+            rows = self.conn.execute(
+                "SELECT * FROM approvals WHERE status = ? ORDER BY created_at DESC LIMIT ?",
+                (status, limit),
+            ).fetchall()
+        else:
+            rows = self.conn.execute("SELECT * FROM approvals ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
+        return {"approvals": rows_to_dicts(rows)}
+
+    def decide_approval(self, approval_id: str, decision: str, actor: str = "user") -> dict:
+        if decision not in {"approved", "rejected"}:
+            raise ApiError(400, "decision must be approved or rejected")
+        approval = row_to_dict(self.conn.execute("SELECT * FROM approvals WHERE id = ?", (approval_id,)).fetchone())
+        if not approval:
+            raise ApiError(404, f"approval not found: {approval_id}")
+        if approval["status"] != "pending":
+            result = {"approval": approval}
+            if approval["status"] == "approved":
+                request = approval.get("request") or {}
+                run_row = self.conn.execute(
+                    "SELECT * FROM runs WHERE handoff_id = ? ORDER BY created_at DESC LIMIT 1",
+                    (request.get("handoff_id"),),
+                ).fetchone()
+                if run_row:
+                    result["run"] = row_to_dict(run_row)
+            return result
+        self.conn.execute(
+            "UPDATE approvals SET status = ?, decided_by = ?, decided_at = ? WHERE id = ?",
+            (decision, actor, utc_now(), approval_id),
+        )
+        request = approval.get("request") or {}
+        append_event(self.conn, f"approval.{decision}", {"approval_id": approval_id, "request": request}, handoff_id=request.get("handoff_id"), workspace_id=request.get("workspace_id"))
+        append_audit(self.conn, f"approval.{decision}", {"approval_id": approval_id, "request": request}, actor=actor)
+        self.conn.commit()
+        updated = row_to_dict(self.conn.execute("SELECT * FROM approvals WHERE id = ?", (approval_id,)).fetchone())
+        result = {"approval": updated}
+        if decision == "approved" and approval["action_type"] == "schedule_handoff" and request.get("handoff_id"):
+            result["run"] = self.schedule_handoff(request["handoff_id"], approval_id=approval_id)
+        elif decision == "rejected" and request.get("handoff_id"):
+            self.conn.execute("UPDATE handoffs SET status = 'rejected', completed_at = ? WHERE id = ?", (utc_now(), request["handoff_id"]))
+            self.conn.commit()
+        return result
 
     def get_run(self, run_id: str) -> dict:
         run = row_to_dict(self.conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone())
@@ -1095,6 +1236,66 @@ button, a.button {{ display: inline-block; margin: 8px 8px 8px 0; padding: 8px 1
             raise ApiError(404, f"workspace not found: {workspace_id}")
         return workspace
 
+    def _specialist_process_spec(self, kind: str, body: dict, cwd: str) -> dict:
+        network_mode = body.get("network_mode") or "full"
+        write_mode = body.get("write_mode") or "workspace_only"
+        if network_mode not in {"none", "localhost", "full"}:
+            raise ApiError(400, "network_mode must be none, localhost, or full")
+        if write_mode not in {"read_only", "workspace_only", "full"}:
+            raise ApiError(400, "write_mode must be read_only, workspace_only, or full")
+        model = body.get("model")
+        provider = body.get("provider")
+        executable = body.get("executable")
+        args = body.get("args")
+        if kind == "opencode_go":
+            executable = executable or "opencode"
+            args = args or ["run", "--format", "json", "--dir", "{workspace}"]
+            if model and "--model" not in args and "-m" not in args:
+                args.extend(["--model", model if "/" in model else f"opencode-go/{model}"])
+        elif kind == "codex_go":
+            executable = executable or "codex-go"
+            if args is None:
+                args = ["exec", "--workspace", "{workspace}"]
+                if model:
+                    args.extend(["--model", model])
+                if body.get("reasoning_effort"):
+                    args.extend(["--reasoning-effort", body["reasoning_effort"]])
+                args.append("Use the handoff from stdin.")
+            else:
+                if model and "--model" not in args and "-m" not in args:
+                    args.extend(["--model", model])
+                if body.get("reasoning_effort") and "--reasoning-effort" not in args:
+                    args.extend(["--reasoning-effort", body["reasoning_effort"]])
+        elif kind == "pi":
+            executable = executable or "pi"
+            args = args or ["--print", "--no-session"]
+            if provider and "--provider" not in args:
+                args.extend(["--provider", provider])
+            if model and "--model" not in args:
+                args.extend(["--model", model])
+        elif kind == "codex":
+            executable = executable or "codex"
+            args = args or ["exec"]
+            if model and "--model" not in args and "-m" not in args:
+                args.extend(["--model", model])
+        else:
+            raise ApiError(400, f"unsupported specialist kind: {kind}")
+        return {
+            "adapter": kind,
+            "executable": executable,
+            "args": args,
+            "cwd": cwd,
+            "env_allowlist": body.get("env_allowlist") or [],
+            "secret_env_refs": body.get("secret_env_refs") or {},
+            "secret_file_refs": body.get("secret_file_refs") or {},
+            "timeout_sec": int(body.get("timeout_sec") or 120),
+            "stdin_mode": "none",
+            "prompt_mode": body.get("prompt_mode") or ("stdin" if kind == "codex_go" else "append_arg"),
+            "write_mode": write_mode,
+            "network_mode": network_mode,
+            "approval_required": bool(body.get("approval_required")),
+        }
+
     def create_integration(self, body: dict) -> dict:
         kind = body.get("kind")
         role = body.get("role")
@@ -1131,13 +1332,23 @@ button, a.button {{ display: inline-block; margin: 8px 8px 8px 0; padding: 8px 1
                 "secret_file_refs": body.get("secret_file_refs") or {},
                 "timeout_sec": int(body.get("timeout_sec") or 30),
                 "stdin_mode": "none",
+                "prompt_mode": body.get("prompt_mode") or "none",
                 "write_mode": write_mode,
                 "network_mode": network_mode,
-                "approval_required": False,
+                "approval_required": bool(body.get("approval_required")),
             }
             default_tier = body.get("tier") or "dev_agent"
             capabilities = {"process": True, "stdout": True, "stderr": True}
             label = body.get("label") or "Local command"
+        elif kind in {"opencode_go", "codex_go", "codex", "pi"}:
+            integration_id = integration_id or kind
+            workspace_id = body.get("workspace_id") or self.state.get("default_workspace_id") or "workspace_default"
+            workspace = row_to_dict(self.conn.execute("SELECT * FROM workspaces WHERE id = ?", (workspace_id,)).fetchone())
+            cwd = body.get("cwd") or (workspace or {}).get("root_path") or str(self.paths.root)
+            spec = self._specialist_process_spec(kind, body, cwd)
+            default_tier = body.get("tier") or "dev_agent"
+            capabilities = {"process": True, "stdout": True, "stderr": True, "external_specialist": True}
+            label = body.get("label") or kind.replace("_", "-")
         else:
             raise ApiError(400, f"unsupported integration kind: {kind}")
         now = utc_now()
@@ -1197,6 +1408,21 @@ button, a.button {{ display: inline-block; margin: 8px 8px 8px 0; padding: 8px 1
             return {"ok": True, "integration_id": integration_id, "reply": reply}
         if integration["kind"] == "local_command":
             return {"ok": True, "integration_id": integration_id, "process_spec": integration["process_spec"]}
+        if integration["kind"] in {"opencode_go", "codex_go", "codex", "pi"}:
+            spec = integration["process_spec"]
+            executable = spec.get("executable")
+            if not executable:
+                raise ApiError(400, "process_spec executable is missing")
+            return {
+                "ok": True,
+                "integration_id": integration_id,
+                "kind": integration["kind"],
+                "process_spec": {
+                    **spec,
+                    "secret_env_refs": {key: "env:<redacted>" for key in (spec.get("secret_env_refs") or {})},
+                    "secret_file_refs": {key: "<redacted>" for key in (spec.get("secret_file_refs") or {})},
+                },
+            }
         raise ApiError(400, f"unsupported integration kind: {integration['kind']}")
 
     def _integration_for_role(self, role: str) -> dict | None:
@@ -1411,7 +1637,7 @@ def route_request(app: HarnessApp, method: str, path: str, query: dict, body: di
         return app.create_handoff(body)
     if method == "POST" and path.startswith("/api/handoffs/") and path.endswith("/schedule"):
         handoff_id = path.split("/")[3]
-        return app.schedule_handoff(handoff_id)
+        return app.schedule_handoff(handoff_id, body.get("approval_id"))
     if method == "POST" and path.startswith("/api/handoffs/") and path.endswith("/reject"):
         handoff_id = path.split("/")[3]
         return app.reject_handoff(handoff_id, body.get("reason"))
@@ -1432,6 +1658,16 @@ def route_request(app: HarnessApp, method: str, path: str, query: dict, body: di
         return app.get_run(path.rsplit("/", 1)[-1])
     if method == "GET" and path == "/api/runs":
         return {"runs": rows_to_dicts(app.conn.execute("SELECT * FROM runs ORDER BY created_at DESC").fetchall())}
+    if method == "GET" and path == "/api/approvals":
+        status = (query.get("status") or [None])[0]
+        limit = int((query.get("limit") or ["100"])[0])
+        return app.list_approvals(status=status, limit=limit)
+    if method == "POST" and path.startswith("/api/approvals/") and path.endswith("/approve"):
+        approval_id = path.split("/")[3]
+        return app.decide_approval(approval_id, "approved", actor=body.get("actor") or "user")
+    if method == "POST" and path.startswith("/api/approvals/") and path.endswith("/reject"):
+        approval_id = path.split("/")[3]
+        return app.decide_approval(approval_id, "rejected", actor=body.get("actor") or "user")
     if method == "GET" and path == "/api/events/stream":
         send_sse(app, handler, query)
         return _SENT

@@ -15,6 +15,7 @@ from alexandria_harness.client import HarnessClient
 from alexandria_harness.config import HarnessPaths
 from alexandria_harness.http import HttpError
 from alexandria_harness.server import HarnessApp, make_handler
+from alexandria_harness.util import compact_json, utc_now
 
 
 class HarnessServerCase(unittest.TestCase):
@@ -371,6 +372,72 @@ class HarnessServerCase(unittest.TestCase):
         resumed = self._read_stream(last_event_id=first_event_seq)
         self.assertNotIn(f"id: {first_event_seq}\n", resumed)
         self.assertIn("event: run.started", resumed)
+
+    def test_external_specialist_adapter_requires_approval_and_receives_handoff_prompt(self) -> None:
+        self.client.create_integration(
+            kind="codex_go",
+            id="codex_go_test",
+            role="specialist",
+            executable=sys.executable,
+            args=[
+                "-c",
+                "import sys; prompt=sys.argv[-1]; print('adapter-saw=' + prompt.splitlines()[0]); print('task-present=' + str('adapter task' in prompt))",
+            ],
+            cwd=str(self.root),
+            prompt_mode="append_arg",
+            approval_required=True,
+            timeout_sec=30,
+        )
+        chat = self.client.create_chat("approved specialist")
+        chat_id = chat["chat"]["id"]
+        self.client.post_message(chat_id, "/brief adapter task")
+        handoff_reply = self.client.post_message(chat_id, '/handoff codex_go_test "adapter task"')
+        self.assertIn("Created handoff hnd_001", handoff_reply["assistant_message"]["content"])
+
+        schedule = self.client.schedule("hnd_001")
+        self.assertEqual(schedule["kind"], "approval_required")
+        self.assertEqual(schedule["approval"]["id"], "apv_001")
+        self.assertEqual(self.client.approvals(status="pending")["approvals"][0]["id"], "apv_001")
+
+        approved = self.client.approve("apv_001")
+        self.assertEqual(approved["approval"]["status"], "approved")
+        self.assertEqual(approved["run"]["status"], "completed")
+        run = self.client.get_run(approved["run"]["id"])
+        stdout = "\n".join(event["payload"]["line"] for event in run["events"] if event["event_type"] == "agent.stdout")
+        self.assertIn("adapter-saw=# HANDOFF hnd_001", stdout)
+        self.assertIn("task-present=True", stdout)
+        artifact_kinds = {artifact["kind"] for artifact in run["artifacts"]}
+        self.assertIn("prompt", artifact_kinds)
+        stream = self._read_stream()
+        self.assertIn("event: approval.requested", stream)
+        self.assertIn("event: approval.approved", stream)
+
+    def test_daemon_start_recovers_interrupted_running_runs(self) -> None:
+        now = utc_now()
+        self.app.conn.execute(
+            """
+            INSERT INTO runs(
+              id, workspace_id, handoff_id, integration_id, task, briefing_id, packet_id,
+              route_id, cwd, status, effective_tier, capability_snapshot_json, pid,
+              recovery_policy, created_at, started_at
+            ) VALUES ('run_stale', 'workspace_default', NULL, 'local_command', 'stale task', NULL, NULL,
+              NULL, ?, 'running', 'dev_agent', ?, 999999, 'mark_failed', ?, ?)
+            """,
+            (str(self.root), compact_json({}), now, now),
+        )
+        self.app.conn.commit()
+        recovered = HarnessApp(self.paths)
+        try:
+            run = dict(recovered.conn.execute("SELECT * FROM runs WHERE id = 'run_stale'").fetchone())
+            self.assertEqual(run["status"], "failed")
+            self.assertEqual(run["failure_reason"], "daemon_restarted")
+            event_types = {
+                row["event_type"]
+                for row in recovered.conn.execute("SELECT event_type FROM events WHERE run_id = 'run_stale'").fetchall()
+            }
+            self.assertIn("run.recovered_failed", event_types)
+        finally:
+            recovered.conn.close()
 
     def _cli_env(self) -> dict[str, str]:
         env = os.environ.copy()

@@ -24,15 +24,16 @@ This implementation targets the CLI-first control-board loop in `plan-v2.md`:
 10. Ground `@micro` / `@reviewer` model turns by compiling an Alexandria `/packet` briefing before the model call and injecting the agent-safe Markdown into the OpenAI-compatible request.
 11. Create ChatGPT handoff prompt artifacts and print the MCP setup guide.
 12. Let OpenAI-compatible model turns request read-only Alexandria tools, execute those tools inside the daemon, persist `tool_calls`, emit `tool.call` / `tool.result` events, and feed results back to the model.
-13. Expose the same surfaces through programmatic daemon APIs.
+13. Register real external specialist adapter kinds (`codex_go`, `opencode_go`, `pi`, `codex`) that build ProcessSpec launches from handoffs and briefing prompts.
+14. Gate risky specialist launches through approvals when `approval_required` is set.
+15. Recover interrupted `running` runs on daemon start with the default `mark_failed` policy.
+16. Expose the same surfaces through programmatic daemon APIs.
 
 ## Non-Goals For This Slice
 
 - Website UI.
 - Go or Docker child runner.
-- Real OpenCode/Codex adapter.
 - Autonomous ChatGPT send.
-- Full approval decision workflow beyond pending-list/readiness plumbing.
 - External audience grants beyond fail-closed local-agent briefing behavior.
 - Write/destructive Alexandria tools such as import, feedback, and forget.
 

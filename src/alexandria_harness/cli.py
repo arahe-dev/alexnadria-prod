@@ -50,11 +50,13 @@ def main(argv: list[str] | None = None) -> int:
     if command == "proof":
         return cmd_proof(args.route_id, mode=args.mode)
     if command == "handoff":
-        return cmd_handoff(args)
+        return cmd_handoff(args, mode=args.mode)
     if command == "schedule":
-        return cmd_schedule(args.handoff_id)
+        return cmd_schedule(args.handoff_id, mode=args.mode)
     if command == "run":
-        return cmd_run(args)
+        return cmd_run(args, mode=args.mode)
+    if command == "approval":
+        return cmd_approval(args, mode=args.mode)
     if command == "chatgpt":
         return cmd_chatgpt(args, mode=args.mode)
     if command == "audit":
@@ -114,7 +116,7 @@ def build_parser() -> argparse.ArgumentParser:
     i_auth.add_argument("--api-key-env")
     i_auth.add_argument("--auth-ref")
     i_add = integration_sub.add_parser("add")
-    i_add.add_argument("kind", choices=["openai-compatible", "local-command"])
+    i_add.add_argument("kind", choices=["openai-compatible", "local-command", "opencode-go", "codex-go", "codex", "pi"])
     i_add.add_argument("--id")
     i_add.add_argument("--role", choices=["micro", "specialist", "reviewer"], default="micro")
     i_add.add_argument("--base-url")
@@ -122,6 +124,8 @@ def build_parser() -> argparse.ArgumentParser:
     i_add.add_argument("--model")
     i_add.add_argument("--api-key-env")
     i_add.add_argument("--api-key-ref")
+    i_add.add_argument("--provider")
+    i_add.add_argument("--reasoning-effort")
     i_add.add_argument("--executable")
     i_add.add_argument("--args", nargs="*")
     i_add.add_argument("--cwd")
@@ -129,6 +133,9 @@ def build_parser() -> argparse.ArgumentParser:
     i_add.add_argument("--network", default="localhost")
     i_add.add_argument("--write-mode", default="workspace_only")
     i_add.add_argument("--weekly-budget", type=int)
+    i_add.add_argument("--timeout-sec", type=int)
+    i_add.add_argument("--prompt-mode", choices=["none", "append_arg", "prompt_file_arg", "at_prompt_file_arg", "stdin"])
+    i_add.add_argument("--approval-required", action="store_true")
 
     briefing = sub.add_parser("briefing")
     briefing_sub = briefing.add_subparsers(dest="briefing_command", required=True)
@@ -169,6 +176,16 @@ def build_parser() -> argparse.ArgumentParser:
     r_events.add_argument("run_id")
     r_stop = run_sub.add_parser("stop")
     r_stop.add_argument("run_id")
+
+    approval = sub.add_parser("approval")
+    approval_sub = approval.add_subparsers(dest="approval_command", required=True)
+    approval_list = approval_sub.add_parser("list")
+    approval_list.add_argument("--status")
+    approval_list.add_argument("--limit", type=int, default=100)
+    approval_approve = approval_sub.add_parser("approve")
+    approval_approve.add_argument("approval_id")
+    approval_reject = approval_sub.add_parser("reject")
+    approval_reject.add_argument("approval_id")
 
     chatgpt = sub.add_parser("chatgpt")
     chatgpt_sub = chatgpt.add_subparsers(dest="chatgpt_command", required=True)
@@ -361,6 +378,8 @@ def cmd_integration(args) -> int:
             "base_url": args.base_url,
             "chat_path": args.chat_path,
             "model": args.model,
+            "provider": args.provider,
+            "reasoning_effort": args.reasoning_effort,
             "api_key_env": args.api_key_env,
             "api_key_ref": args.api_key_ref,
             "executable": args.executable,
@@ -370,6 +389,9 @@ def cmd_integration(args) -> int:
             "network_mode": args.network,
             "write_mode": args.write_mode,
             "weekly_budget": args.weekly_budget,
+            "timeout_sec": args.timeout_sec,
+            "prompt_mode": args.prompt_mode,
+            "approval_required": args.approval_required,
             "make_default": args.role in {"micro", "specialist"},
         }
         result = client.create_integration(**{k: v for k, v in body.items() if v is not None})
@@ -459,20 +481,24 @@ def cmd_proof(route_id: str, mode: str = "text") -> int:
     return 0
 
 
-def cmd_handoff(args) -> int:
+def cmd_handoff(args, mode: str = "text") -> int:
     start_daemon_if_needed()
     client = HarnessClient()
     if args.handoff_command == "list":
         result = client.handoffs()
+        if mode in {"json", "rpc"}:
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0
         for handoff in result.get("handoffs", []):
             print(f"{handoff['id']} {handoff['status']} target={handoff['target_integration_id']} {handoff['task']}")
         return 0
     if args.handoff_command == "inspect":
-        print(json.dumps(client.get_handoff(args.handoff_id), indent=2, ensure_ascii=False))
+        result = client.get_handoff(args.handoff_id)
+        emit(result, mode, text=lambda: json.dumps(result, indent=2, ensure_ascii=False))
         return 0
     if args.handoff_command == "reject":
         result = client.reject_handoff(args.handoff_id, args.reason)
-        print(f"{result['id']} status={result['status']}")
+        emit(result, mode, text=lambda: f"{result['id']} status={result['status']}")
         return 0
     result = client.create_handoff(
         workspace_id=args.workspace,
@@ -480,35 +506,46 @@ def cmd_handoff(args) -> int:
         task=args.task,
         briefing_id=args.briefing,
     )
-    print(f"{result['id']} target={result['target_integration_id']} status={result['status']}")
+    emit(result, mode, text=lambda: f"{result['id']} target={result['target_integration_id']} status={result['status']}")
     return 0
 
 
-def cmd_schedule(handoff_id: str) -> int:
+def cmd_schedule(handoff_id: str, mode: str = "text") -> int:
     start_daemon_if_needed()
     result = HarnessClient().schedule(handoff_id)
-    print(f"{result['id']} status={result['status']}")
+    if result.get("kind") == "approval_required":
+        approval = result["approval"]
+        emit(result, mode, text=lambda: f"approval required: {approval['id']} status={approval['status']}")
+        return 0
+    emit(result, mode, text=lambda: f"{result['id']} status={result['status']}")
     return 0
 
 
-def cmd_run(args) -> int:
+def cmd_run(args, mode: str = "text") -> int:
     start_daemon_if_needed()
     client = HarnessClient()
     if args.run_command == "inspect":
         result = client.get_run(args.run_id)
-        print(json.dumps(result, indent=2))
+        emit(result, mode, text=lambda: json.dumps(result, indent=2, ensure_ascii=False))
         return 0
     if args.run_command == "events":
         result = client.run_events(args.run_id)
+        if mode in {"json", "rpc"}:
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0
         for event in result.get("events", []):
             print(json.dumps(event, ensure_ascii=False))
         return 0
     if args.run_command == "stop":
         result = client.stop_run(args.run_id)
-        print(f"{result['run']['id']} status={result['run']['status']}")
+        emit(result, mode, text=lambda: f"{result['run']['id']} status={result['run']['status']}")
         return 0
     if args.run_command == "watch":
         result = client.run_events(args.run_id)
+        if mode in {"json", "rpc"}:
+            run = client.get_run(args.run_id)["run"]
+            print(json.dumps({"run": run, "events": result.get("events", [])}, indent=2, ensure_ascii=False))
+            return 0
         for event in result.get("events", []):
             payload = event.get("payload", {})
             if event["event_type"] in {"agent.stdout", "agent.stderr"}:
@@ -519,6 +556,41 @@ def cmd_run(args) -> int:
         print(f"run {run['id']} {run['status']}")
         return 0
     return 2
+
+
+def cmd_approval(args, mode: str = "text") -> int:
+    start_daemon_if_needed()
+    client = HarnessClient()
+    if args.approval_command == "list":
+        result = client.approvals(status=args.status, limit=args.limit)
+        if mode in {"json", "rpc"}:
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0
+        approvals = result.get("approvals", [])
+        if not approvals:
+            print("No approvals.")
+            return 0
+        for approval in approvals:
+            request = approval.get("request") or {}
+            print(f"{approval['id']} {approval['status']} {approval['action_type']} handoff={request.get('handoff_id')}")
+        return 0
+    if args.approval_command == "approve":
+        result = client.approve(args.approval_id)
+        emit(result, mode, text=lambda: approval_result_text(result, "approved"))
+        return 0
+    if args.approval_command == "reject":
+        result = client.reject_approval(args.approval_id)
+        emit(result, mode, text=lambda: approval_result_text(result, "rejected"))
+        return 0
+    return 2
+
+
+def approval_result_text(result: dict, decision: str) -> str:
+    approval = result["approval"]
+    if result.get("run"):
+        run = result["run"]
+        return f"{decision}: {approval['id']}\nrun {run['id']} {run['status']}"
+    return f"{decision}: {approval['id']} status={approval['status']}"
 
 
 def cmd_chatgpt(args, mode: str = "text") -> int:

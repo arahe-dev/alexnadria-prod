@@ -208,7 +208,7 @@ def cmd_setup(args, mode: str = "text") -> int:
         emit(guide, mode, text=lambda: guide["markdown"])
         return 0
 
-    if sys.stdin.isatty() and not any(
+    if sys.stdin.isatty() and sys.stdout.isatty() and not any(
         [
             args.workspace_root,
             args.micro_base_url,

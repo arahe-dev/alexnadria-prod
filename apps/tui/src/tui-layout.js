@@ -478,7 +478,18 @@ export class AlexandriaTUI extends Container {
   render(width) {
     this._bar();
     this._divider.setText(chalk.dim("─".repeat(Math.max(width, 1))));
-    return super.render(width);
+
+    // Render all content, then slice to show only the bottom (viewport)
+    const allLines = super.render(width);
+    const termRows = this.tui.terminal.rows || 24;
+    // Reserve 1 row for keyboard hint line shown on stderr
+    const maxVisible = Math.max(8, termRows - 1);
+
+    if (allLines.length > maxVisible) {
+      // Show only the bottom maxVisible lines (bottom-up feel)
+      return allLines.slice(allLines.length - maxVisible);
+    }
+    return allLines;
   }
 }
 
@@ -536,20 +547,22 @@ class AlexandriaComposer extends Input {
   }
 
   render(width) {
-    // Strip Input's internal "> " prompt and use our own
-    // Input.render returns ["$PROMPT$TEXT$PAD"] where $PROMPT is "> "
-    const raw = super.render(width);
     const prefix = chalk.green("you> ");
-    const prefixLen = visibleWidth(prefix);
+    const prefixW = visibleWidth(prefix);
+    // Input internally uses "> " (2 chars). We replace with our prefix.
+    // Account for the 3-char difference (5 - 2 = 3 extra)
+    const inputW = Math.max(5, width - (prefixW - 2));
+    const raw = super.render(inputW);
     if (raw.length > 0) {
-      // Remove Input's internal "> " prefix if present
       let line = raw[0];
+      // Strip Input's internal "> " prompt
       if (line.startsWith("> ")) line = line.slice(2);
-      // Add our prefix + pad
-      const padLen = Math.max(0, width - prefixLen - visibleWidth(line));
-      line = prefix + line + " ".repeat(padLen);
-      return [line];
+      // Ensure final visible width never exceeds terminal
+      const maxContent = width - prefixW;
+      line = truncateToWidth(line, maxContent);
+      const pad = " ".repeat(Math.max(0, maxContent - visibleWidth(line)));
+      return [prefix + line + pad];
     }
-    return [prefix + " ".repeat(Math.max(0, width - prefixLen))];
+    return [prefix + " ".repeat(Math.max(0, width - prefixW))];
   }
 }

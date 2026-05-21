@@ -15,8 +15,25 @@ from .db import initialize
 from .http import HttpError
 
 
+class AlexandriaArgumentParser(argparse.ArgumentParser):
+    def __init__(self, *args, **kwargs):
+        kwargs["add_help"] = False
+        super().__init__(*args, **kwargs)
+        self.add_argument(
+            "-h",
+            "--h",
+            "-help",
+            "--help",
+            action="help",
+            default=argparse.SUPPRESS,
+            help="show this help message and exit",
+        )
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["help"]:
+        argv = ["--help", *argv[1:]]
     if argv[:2] == ["daemon", "serve"]:
         from .server import main as daemon_main
 
@@ -70,7 +87,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="alexandria")
+    parser = AlexandriaArgumentParser(prog="alexandria")
     parser.add_argument("--continue", dest="continue_chat", action="store_true", help="resume the last chat")
     parser.add_argument("--print", dest="print_message", nargs="?", const="", help="send one message and exit")
     parser.add_argument("--mode", choices=["text", "json", "rpc"], default="text")

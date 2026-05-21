@@ -116,6 +116,32 @@ class HarnessServerCase(unittest.TestCase):
         self.assertIn("hnd_001", resumed.stdout)
         self.assertIn("run_001:completed", resumed.stdout)
 
+    def test_cli_help_aliases(self) -> None:
+        env = self._cli_env()
+        for flag in ("-h", "--h", "-help", "--help", "help"):
+            result = subprocess.run(
+                [sys.executable, "-m", "alexandria_harness", flag],
+                cwd=self.root,
+                env=env,
+                text=True,
+                capture_output=True,
+                timeout=20,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("usage: alexandria", result.stdout)
+            self.assertIn("-h, --h, -help, --help", result.stdout)
+
+        subcommand = subprocess.run(
+            [sys.executable, "-m", "alexandria_harness", "integration", "--h"],
+            cwd=self.root,
+            env=env,
+            text=True,
+            capture_output=True,
+            timeout=20,
+        )
+        self.assertEqual(subcommand.returncode, 0, subcommand.stderr)
+        self.assertIn("usage: alexandria integration", subcommand.stdout)
+
     def test_v0_plus_programmatic_surfaces(self) -> None:
         workspace = self.client.create_workspace(id="workspace_demo", name="demo", root_path=str(self.root))
         self.assertEqual(workspace["id"], "workspace_demo")

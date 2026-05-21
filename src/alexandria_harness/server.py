@@ -1,16 +1,20 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import html
 import json
 import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import Any
 
 from .alexandria_client import AlexandriaClient, packet_route_id
 from .briefing import render_briefing
-from .config import core_url, daemon_host, daemon_port, load_state, paths_from_env, save_state
+from .config import core_url, daemon_host, daemon_port, daemon_url, load_state, paths_from_env, save_state
 from .db import (
+    append_audit,
     append_event,
     initialize,
     insert_chat_message,
@@ -69,6 +73,8 @@ class HarnessApp:
                 "integrations": rows_to_dicts(self.conn.execute("SELECT * FROM integrations ORDER BY role, label").fetchall()),
                 "recent_runs": rows_to_dicts(self.conn.execute("SELECT * FROM runs ORDER BY created_at DESC LIMIT 10").fetchall()),
                 "recent_briefings": rows_to_dicts(self.conn.execute("SELECT * FROM briefings ORDER BY created_at DESC LIMIT 10").fetchall()),
+                "pending_approvals": rows_to_dicts(self.conn.execute("SELECT * FROM approvals WHERE status = 'pending' ORDER BY created_at").fetchall()),
+                "recent_chatgpt_handoffs": rows_to_dicts(self.conn.execute("SELECT * FROM chatgpt_handoffs ORDER BY created_at DESC LIMIT 10").fetchall()),
             }
 
     def create_chat(self, body: dict) -> dict:
@@ -85,6 +91,7 @@ class HarnessApp:
                 (chat_id, workspace_id, title, now, now),
             )
             append_event(self.conn, "chat.created", {"chat_id": chat_id}, workspace_id=workspace_id)
+            append_audit(self.conn, "chat.created", {"chat_id": chat_id, "workspace_id": workspace_id})
             self.state["active_chat_id"] = chat_id
             save_state(self.paths, self.state)
             self.conn.commit()
@@ -109,6 +116,7 @@ class HarnessApp:
             ).fetchall()
         )
         handoffs = rows_to_dicts(self.conn.execute("SELECT * FROM handoffs WHERE chat_id = ? ORDER BY created_at", (chat_id,)).fetchall())
+        chatgpt_handoffs = rows_to_dicts(self.conn.execute("SELECT * FROM chatgpt_handoffs WHERE chat_id = ? ORDER BY created_at", (chat_id,)).fetchall())
         runs = rows_to_dicts(
             self.conn.execute(
                 """
@@ -120,7 +128,7 @@ class HarnessApp:
                 (chat_id,),
             ).fetchall()
         )
-        return {"chat": chat, "messages": messages, "briefings": briefings, "handoffs": handoffs, "runs": runs}
+        return {"chat": chat, "messages": messages, "briefings": briefings, "handoffs": handoffs, "chatgpt_handoffs": chatgpt_handoffs, "runs": runs}
 
     def post_message(self, chat_id: str, body: dict) -> dict:
         content = (body.get("content") or "").strip().lstrip("\ufeff")
@@ -134,6 +142,7 @@ class HarnessApp:
                 self.conn, chat_id=chat_id, role="user", actor="user", content=content
             )
             append_event(self.conn, "chat.message.sent", {"chat_id": chat_id, "message_id": user_message["id"]}, workspace_id=chat["workspace_id"])
+            append_audit(self.conn, "chat.message.sent", {"chat_id": chat_id, "message_id": user_message["id"]}, actor="user")
             if content.startswith("/brief"):
                 task = content.removeprefix("/brief").strip() or chat["title"]
                 briefing = self.compile_briefing({"chat_id": chat_id, "workspace_id": chat["workspace_id"], "task": task})
@@ -146,6 +155,27 @@ class HarnessApp:
                     content=reply,
                     briefing_id=briefing["id"],
                     metadata={"action": "briefing.created"},
+                )
+            elif content.startswith("/handoff chatgpt"):
+                task = content.removeprefix("/handoff chatgpt").strip().strip('"') or chat["title"]
+                handoff = self.create_chatgpt_handoff(
+                    {
+                        "chat_id": chat_id,
+                        "workspace_id": chat["workspace_id"],
+                        "task": task,
+                        "briefing_id": latest_briefing_id_for_chat(self.conn, chat_id),
+                    }
+                )
+                prompt_url = handoff["local_open_url"].removesuffix("/open") + "/prompt.txt"
+                reply = f"Created ChatGPT handoff {handoff['id']}.\nOpen: {handoff['local_open_url']}\nCopy: {prompt_url}"
+                assistant = insert_chat_message(
+                    self.conn,
+                    chat_id=chat_id,
+                    role="assistant",
+                    actor="@alexandria",
+                    content=reply,
+                    briefing_id=handoff.get("briefing_id"),
+                    metadata={"action": "chatgpt.handoff.created", "handoff_id": handoff["id"]},
                 )
             elif content.startswith("/handoff"):
                 handoff = self._message_handoff(chat, chat_id, content)
@@ -184,7 +214,8 @@ class HarnessApp:
                 assistant = insert_chat_message(self.conn, chat_id=chat_id, role="assistant", actor="@alexandria", content=reply)
             elif content.startswith("/status"):
                 health = self.health()
-                reply = f"daemon: ok\ncore: {'ok' if health['core_ok'] else 'down'}"
+                default_agent = chat.get("default_integration_role") or "micro"
+                reply = f"daemon: ok\ncore: {'ok' if health['core_ok'] else 'down'}\nworkspace: {chat['workspace_id']}\nagent: @{default_agent}"
                 assistant = insert_chat_message(self.conn, chat_id=chat_id, role="assistant", actor="@alexandria", content=reply)
             elif content.startswith("/proof"):
                 route_id = content.removeprefix("/proof").strip()
@@ -197,29 +228,95 @@ class HarnessApp:
                     decision = proof.get("decision") or proof.get("route_proof", {}).get("decision") or "unknown"
                     reply = f"Proof {route_id}: {decision}"
                 assistant = insert_chat_message(self.conn, chat_id=chat_id, role="assistant", actor="@alexandria", content=reply)
-            else:
-                actor, prompt = self._route_chat_content(content)
-                integration = self._integration_for_role("micro")
-                history = self._openai_messages(chat_id, prompt)
-                reply = chat_with_micro(integration, history)
+            elif content.startswith("/approve"):
+                approvals = rows_to_dicts(self.conn.execute("SELECT * FROM approvals WHERE status = 'pending' ORDER BY created_at").fetchall())
+                reply = "No pending approvals." if not approvals else "\n".join(f"{item['id']} {item['action_type']} run={item.get('run_id')}" for item in approvals)
+                assistant = insert_chat_message(self.conn, chat_id=chat_id, role="assistant", actor="@alexandria", content=reply)
+            elif content.startswith("/agent"):
+                agent = content.removeprefix("/agent").strip().lstrip("@")
+                if agent not in {"micro", "specialist", "reviewer"}:
+                    raise ApiError(400, "usage: /agent @micro|@specialist|@reviewer")
+                self.conn.execute("UPDATE chats SET default_integration_role = ?, updated_at = ? WHERE id = ?", (agent, utc_now(), chat_id))
+                append_event(self.conn, "integration.selected", {"chat_id": chat_id, "role": agent}, workspace_id=chat["workspace_id"])
+                append_audit(self.conn, "chat.agent.selected", {"chat_id": chat_id, "role": agent})
+                reply = f"Default agent set to @{agent}."
+                assistant = insert_chat_message(self.conn, chat_id=chat_id, role="assistant", actor="@alexandria", content=reply)
+            elif content.startswith("/workspace"):
+                workspace_id = content.removeprefix("/workspace").strip()
+                if not workspace_id:
+                    raise ApiError(400, "usage: /workspace <workspace_id>")
+                workspace = self.get_workspace(workspace_id)
+                now = utc_now()
+                self.conn.execute("UPDATE chats SET workspace_id = ?, updated_at = ? WHERE id = ?", (workspace["id"], now, chat_id))
+                self.state["default_workspace_id"] = workspace["id"]
+                save_state(self.paths, self.state)
+                append_event(self.conn, "workspace.selected", {"chat_id": chat_id, "workspace_id": workspace["id"]}, workspace_id=workspace["id"])
+                append_audit(self.conn, "workspace.selected", {"chat_id": chat_id, "workspace_id": workspace["id"]})
+                reply = f"Workspace set to {workspace['id']}."
+                assistant = insert_chat_message(self.conn, chat_id=chat_id, role="assistant", actor="@alexandria", content=reply)
+            elif content.startswith("@specialist"):
+                task = content.removeprefix("@specialist").strip().strip('"')
+                if not task:
+                    raise ApiError(400, "usage: @specialist <task>")
+                handoff = self._create_specialist_handoff(chat, chat_id, task)
+                reply = (
+                    f"Specialist handoff proposed: {handoff['id']}.\n"
+                    f"Target: {handoff['target_integration_id']}\n"
+                    f"Schedule with /schedule {handoff['id']}."
+                )
                 assistant = insert_chat_message(
                     self.conn,
                     chat_id=chat_id,
                     role="assistant",
-                    actor=actor,
+                    actor="@alexandria",
                     content=reply,
-                    integration_id=integration["id"] if integration else None,
+                    briefing_id=handoff.get("briefing_id"),
+                    metadata={"action": "chat.handoff.proposed", "handoff_id": handoff["id"]},
                 )
-                append_event(self.conn, "chat.agent.reply", {"chat_id": chat_id, "message_id": assistant["id"], "actor": actor}, workspace_id=chat["workspace_id"])
+            else:
+                actor, prompt, role = self._route_chat_content(content, chat)
+                if role == "specialist":
+                    handoff = self._create_specialist_handoff(chat, chat_id, prompt)
+                    reply = (
+                        f"Specialist handoff proposed: {handoff['id']}.\n"
+                        f"Target: {handoff['target_integration_id']}\n"
+                        f"Schedule with /schedule {handoff['id']}."
+                    )
+                    assistant = insert_chat_message(
+                        self.conn,
+                        chat_id=chat_id,
+                        role="assistant",
+                        actor="@alexandria",
+                        content=reply,
+                        briefing_id=handoff.get("briefing_id"),
+                        metadata={"action": "chat.handoff.proposed", "handoff_id": handoff["id"]},
+                    )
+                else:
+                    integration = self._integration_for_role(role) or self._integration_for_role("micro")
+                    history = self._openai_messages(chat_id, prompt)
+                    reply = chat_with_micro(integration, history)
+                    assistant = insert_chat_message(
+                        self.conn,
+                        chat_id=chat_id,
+                        role="assistant",
+                        actor=actor,
+                        content=reply,
+                        integration_id=integration["id"] if integration else None,
+                    )
+                    append_event(self.conn, "chat.agent.reply", {"chat_id": chat_id, "message_id": assistant["id"], "actor": actor}, workspace_id=chat["workspace_id"])
             self.conn.commit()
             return {"user_message": user_message, "assistant_message": assistant, "chat": self.get_chat(chat_id)}
 
-    def _route_chat_content(self, content: str) -> tuple[str, str]:
+    def _route_chat_content(self, content: str, chat: dict) -> tuple[str, str, str]:
         if content.startswith("@micro"):
-            return "@micro", content.removeprefix("@micro").strip()
+            return "@micro", content.removeprefix("@micro").strip(), "micro"
+        if content.startswith("@reviewer"):
+            return "@reviewer", content.removeprefix("@reviewer").strip(), "reviewer"
         if content.startswith("@alexandria"):
-            return "@alexandria", content.removeprefix("@alexandria").strip()
-        return "@alexandria", content
+            return "@alexandria", content.removeprefix("@alexandria").strip(), "micro"
+        role = chat.get("default_integration_role") or "micro"
+        actor = f"@{role}" if role in {"micro", "specialist", "reviewer"} else "@alexandria"
+        return actor, content, role
 
     def _openai_messages(self, chat_id: str, prompt: str) -> list[dict[str, str]]:
         rows = self.conn.execute(
@@ -232,20 +329,56 @@ class HarnessApp:
                 "content": "You are Alexandria's local CLI assistant. Be concise and suggest briefings, handoffs, or runs.",
             }
         ]
-        for row in reversed(rows):
+        ordered = list(reversed(rows))
+        for row in ordered:
             role = "assistant" if row["role"] != "user" else "user"
             messages.append({"role": role, "content": row["content"]})
-        if not rows or rows[-1]["content"] != prompt:
+        if not ordered or ordered[-1]["content"] != prompt:
             messages.append({"role": "user", "content": prompt})
         return messages
+
+    def _create_specialist_handoff(self, chat: dict, chat_id: str, task: str) -> dict:
+        integration = self._integration_for_role("specialist")
+        if not integration:
+            raise ApiError(404, "no active specialist integration is configured")
+        handoff = self.create_handoff(
+            {
+                "chat_id": chat_id,
+                "workspace_id": chat["workspace_id"],
+                "target": integration["id"],
+                "task": task,
+                "briefing_id": latest_briefing_id_for_chat(self.conn, chat_id),
+            }
+        )
+        append_event(
+            self.conn,
+            "chat.handoff.proposed",
+            {"chat_id": chat_id, "handoff_id": handoff["id"], "target": handoff["target_integration_id"]},
+            handoff_id=handoff["id"],
+            workspace_id=chat["workspace_id"],
+        )
+        return handoff
 
     def _message_handoff(self, chat: dict, chat_id: str, content: str) -> dict:
         tail = content.removeprefix("/handoff").strip()
         if not tail:
-            raise ApiError(400, "usage: /handoff local <task>")
-        if tail.startswith("local"):
+            raise ApiError(400, "usage: /handoff local|@specialist|<integration_id> <task>")
+        if tail.startswith("@specialist"):
+            integration = self._integration_for_role("specialist")
+            if not integration:
+                raise ApiError(404, "no active specialist integration is configured")
+            target = integration["id"]
+            task = tail.removeprefix("@specialist").strip()
+        elif tail.startswith("local"):
             target = "local_command"
             task = tail.removeprefix("local").strip()
+        elif tail.startswith("@"):
+            role, _, rest = tail.partition(" ")
+            integration = self._integration_for_role(role.lstrip("@"))
+            if not integration:
+                raise ApiError(404, f"no active integration is configured for {role}")
+            target = integration["id"]
+            task = rest
         else:
             parts = tail.split(maxsplit=1)
             target = parts[0]
@@ -321,6 +454,7 @@ class HarnessApp:
             ),
         )
         append_event(self.conn, "briefing.compiled", {"briefing_id": briefing_id, "route_id": route_id}, workspace_id=workspace_id)
+        append_audit(self.conn, "briefing.compiled", {"briefing_id": briefing_id, "route_id": route_id, "workspace_id": workspace_id})
         if body.get("chat_id"):
             append_event(self.conn, "briefing.attached", {"briefing_id": briefing_id, "chat_id": body["chat_id"]}, workspace_id=workspace_id)
         self.conn.commit()
@@ -377,6 +511,7 @@ class HarnessApp:
             ),
         )
         append_event(self.conn, "handoff.created", {"handoff_id": handoff_id, "target": target}, handoff_id=handoff_id, workspace_id=workspace_id)
+        append_audit(self.conn, "handoff.created", {"handoff_id": handoff_id, "target": target, "workspace_id": workspace_id})
         self.conn.commit()
         return row_to_dict(self.conn.execute("SELECT * FROM handoffs WHERE id = ?", (handoff_id,)).fetchone())
 
@@ -386,6 +521,183 @@ class HarnessApp:
             raise ApiError(404, f"handoff not found: {handoff_id}")
         return handoff
 
+    def reject_handoff(self, handoff_id: str, reason: str | None = None) -> dict:
+        handoff = self.get_handoff(handoff_id)
+        now = utc_now()
+        self.conn.execute("UPDATE handoffs SET status = 'rejected', completed_at = ? WHERE id = ?", (now, handoff_id))
+        append_event(
+            self.conn,
+            "handoff.rejected",
+            {"handoff_id": handoff_id, "reason": reason or "user_rejected"},
+            handoff_id=handoff_id,
+            workspace_id=handoff["workspace_id"],
+        )
+        append_audit(self.conn, "handoff.rejected", {"handoff_id": handoff_id, "reason": reason or "user_rejected"})
+        self.conn.commit()
+        return self.get_handoff(handoff_id)
+
+    def create_chatgpt_handoff(self, body: dict) -> dict:
+        workspace_id = body.get("workspace_id") or self.state.get("default_workspace_id") or "workspace_default"
+        task = body.get("task")
+        if not task:
+            raise ApiError(400, "task is required")
+        chat_id = body.get("chat_id")
+        briefing_id = body.get("briefing_id")
+        if not briefing_id and chat_id:
+            briefing_id = latest_briefing_id_for_chat(self.conn, chat_id)
+        briefing = self.get_briefing(briefing_id) if briefing_id else None
+        if not briefing:
+            briefing = self.compile_briefing({"workspace_id": workspace_id, "task": task})
+            briefing_id = briefing["id"]
+        route_id = briefing.get("route_id")
+        try:
+            proof = self.get_proof(route_id) if route_id else {}
+        except Exception as exc:  # noqa: BLE001 - prompt remains useful with a degraded proof lookup
+            proof = {"route_id": route_id, "error": str(exc)}
+        prompt_text = render_chatgpt_prompt(task, briefing, proof)
+        handoff_id = next_id(self.conn, "chatgpt_handoffs", "cgpt")
+        base_url = (body.get("base_url") or daemon_url()).rstrip("/")
+        local_open_url = f"{base_url}/api/handoffs/chatgpt/{handoff_id}/open"
+        chatgpt_url = "https://chatgpt.com/"
+        prompt_sha256 = hashlib.sha256(prompt_text.encode("utf-8")).hexdigest()
+        now = utc_now()
+        self.conn.execute(
+            """
+            INSERT INTO chatgpt_handoffs(
+              id, chat_id, workspace_id, briefing_id, route_id, title, prompt_text,
+              prompt_sha256, chatgpt_url, local_open_url, metadata_json, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                handoff_id,
+                chat_id,
+                workspace_id,
+                briefing_id,
+                route_id,
+                body.get("title") or task[:80],
+                prompt_text,
+                prompt_sha256,
+                chatgpt_url,
+                local_open_url,
+                compact_json({"warning": "Prompt may include local/private Alexandria context. Review before pasting into external AI."}),
+                now,
+            ),
+        )
+        prompt_dir = self.paths.artifacts_dir / "chatgpt" / handoff_id
+        prompt_dir.mkdir(parents=True, exist_ok=True)
+        prompt_path = prompt_dir / "prompt.txt"
+        prompt_path.write_text(prompt_text, encoding="utf-8")
+        artifact_id = next_id(self.conn, "artifacts", "art")
+        self.conn.execute(
+            """
+            INSERT INTO artifacts(id, run_id, kind, path, metadata_json, created_at)
+            VALUES (?, NULL, 'chatgpt_prompt', ?, ?, ?)
+            """,
+            (artifact_id, str(prompt_path), compact_json({"chatgpt_handoff_id": handoff_id}), now),
+        )
+        append_event(
+            self.conn,
+            "chatgpt.handoff.created",
+            {"handoff_id": handoff_id, "briefing_id": briefing_id, "artifact_id": artifact_id},
+            workspace_id=workspace_id,
+        )
+        append_event(self.conn, "artifact.created", {"artifact_id": artifact_id, "kind": "chatgpt_prompt"}, workspace_id=workspace_id)
+        append_audit(self.conn, "chatgpt.handoff.created", {"handoff_id": handoff_id, "briefing_id": briefing_id, "artifact_id": artifact_id})
+        self.conn.commit()
+        return self.get_chatgpt_handoff(handoff_id)
+
+    def get_chatgpt_handoff(self, handoff_id: str) -> dict:
+        handoff = row_to_dict(self.conn.execute("SELECT * FROM chatgpt_handoffs WHERE id = ?", (handoff_id,)).fetchone())
+        if not handoff:
+            raise ApiError(404, f"ChatGPT handoff not found: {handoff_id}")
+        artifact = row_to_dict(
+            self.conn.execute(
+                "SELECT * FROM artifacts WHERE kind = 'chatgpt_prompt' AND metadata_json LIKE ? ORDER BY created_at DESC LIMIT 1",
+                (f"%{handoff_id}%",),
+            ).fetchone()
+        )
+        if artifact:
+            handoff["artifact"] = artifact
+        return handoff
+
+    def mark_chatgpt_handoff_opened(self, handoff_id: str, event_type: str) -> dict:
+        handoff = self.get_chatgpt_handoff(handoff_id)
+        now = utc_now()
+        if event_type == "chatgpt.handoff.opened":
+            self.conn.execute("UPDATE chatgpt_handoffs SET opened_at = ? WHERE id = ?", (now, handoff_id))
+        append_event(self.conn, event_type, {"handoff_id": handoff_id}, workspace_id=handoff["workspace_id"])
+        append_audit(self.conn, event_type, {"handoff_id": handoff_id})
+        self.conn.commit()
+        return self.get_chatgpt_handoff(handoff_id)
+
+    def chatgpt_open_page(self, handoff_id: str) -> str:
+        handoff = self.mark_chatgpt_handoff_opened(handoff_id, "chatgpt.handoff.opened")
+        prompt = html.escape(handoff["prompt_text"])
+        title = html.escape(handoff["title"])
+        chatgpt_url = html.escape(handoff.get("chatgpt_url") or "https://chatgpt.com/")
+        briefing_id = html.escape(handoff.get("briefing_id") or "")
+        route_id = html.escape(handoff.get("route_id") or "")
+        guide_url = "/api/setup/chatgpt-mcp-guide"
+        return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{title}</title>
+<style>
+body {{ font-family: ui-sans-serif, system-ui, sans-serif; margin: 32px; line-height: 1.4; }}
+textarea {{ width: 100%; min-height: 420px; font-family: ui-monospace, Consolas, monospace; }}
+button, a.button {{ display: inline-block; margin: 8px 8px 8px 0; padding: 8px 12px; border: 1px solid #222; background: #fff; color: #111; text-decoration: none; cursor: pointer; }}
+.warning {{ border-left: 4px solid #a66a00; padding-left: 12px; color: #5c3b00; }}
+</style>
+</head>
+<body>
+<h1>{title}</h1>
+<p>Briefing: {briefing_id} Route: {route_id}</p>
+<p class="warning">Review this prompt before pasting it into external AI. It may include local/private context admitted by Alexandria.</p>
+<a class="button" href="{chatgpt_url}" target="_blank" rel="noreferrer">Open ChatGPT</a>
+<button onclick="navigator.clipboard.writeText(document.getElementById('prompt').value)">Copy prompt</button>
+<a class="button" href="{guide_url}">MCP setup guide</a>
+<textarea id="prompt" spellcheck="false">{prompt}</textarea>
+</body>
+</html>"""
+
+    def setup_chatgpt_mcp_guide(self) -> dict:
+        health = self.health()
+        public_url = self.state.get("public_url") or ""
+        mcp_url = self.state.get("mcp_url") or "http://127.0.0.1:8790/mcp"
+        markdown = "\n".join(
+            [
+                "# Alexandria ChatGPT MCP Setup Guide",
+                "",
+                "## Check local Alexandria",
+                f"- Harness: {'ok' if health.get('ok') else 'down'} ({daemon_url()})",
+                f"- Core: {'ok' if health.get('core_ok') else 'down'} ({self.core.base_url})",
+                f"- Local MCP bridge: {mcp_url}",
+                f"- Public/tunnel URL: {public_url or 'not configured'}",
+                "",
+                "## Choose exposure mode",
+                "- Copy-only handoff: use `alexandria chatgpt handoff` and paste manually.",
+                "- Local dogfood tunnel: expose the MCP bridge through a private HTTPS tunnel.",
+                "- Production HTTPS: use OAuth and a hosted endpoint before sharing outside this machine.",
+                "",
+                "## Configure ChatGPT App / MCP",
+                "- Add a remote MCP server URL that ChatGPT can reach; localhost is not reachable from ChatGPT web.",
+                "- Start with read-only Alexandria tools: health, packet/briefing, proof, and search.",
+                "- Keep memory import/forget disabled until explicitly enabled.",
+                "",
+                "## Verification prompts",
+                "- Search Alexandria for current project state.",
+                "- Build a briefing for this task.",
+                "- Show the route proof summary.",
+                "",
+                "## Troubleshooting",
+                "- If ChatGPT cannot connect, verify the tunnel/public URL and auth callback.",
+                "- If a briefing export is refused, keep using copy-only handoffs until audience filtering is configured.",
+                "- Never expose raw local secrets in tool JSON or prompt artifacts.",
+            ]
+        )
+        return {"markdown": markdown, "health": health, "mcp_url": mcp_url, "public_url": public_url}
+
     def schedule_handoff(self, handoff_id: str) -> dict:
         with self.lock:
             handoff = self.get_handoff(handoff_id)
@@ -394,14 +706,25 @@ class HarnessApp:
             )
             if not integration:
                 raise ApiError(404, f"integration not found: {handoff['target_integration_id']}")
+            weekly_budget = integration.get("weekly_budget")
+            runs_this_week = integration.get("runs_this_week") or 0
+            if weekly_budget is not None and runs_this_week >= weekly_budget:
+                append_event(self.conn, "handoff.rejected", {"handoff_id": handoff_id, "reason": "weekly_budget_exhausted"}, handoff_id=handoff_id, workspace_id=handoff["workspace_id"])
+                append_audit(self.conn, "handoff.rejected", {"handoff_id": handoff_id, "reason": "weekly_budget_exhausted"})
+                self.conn.commit()
+                raise ApiError(403, f"integration budget exhausted: {integration['id']}")
             briefing = self.get_briefing(handoff["briefing_id"]) if handoff.get("briefing_id") else None
             now = utc_now()
             self.conn.execute("UPDATE handoffs SET status = 'scheduled', scheduled_at = ? WHERE id = ?", (now, handoff_id))
             append_event(self.conn, "handoff.scheduled", {"handoff_id": handoff_id}, handoff_id=handoff_id, workspace_id=handoff["workspace_id"])
+            append_audit(self.conn, "handoff.scheduled", {"handoff_id": handoff_id, "integration_id": integration["id"]})
             self.conn.commit()
             if integration["kind"] != "local_command":
                 raise ApiError(400, "only local_command scheduling is implemented in this slice")
-            return schedule_local_run(self.conn, self.paths, handoff, integration, briefing)
+            run = schedule_local_run(self.conn, self.paths, handoff, integration, briefing)
+            self.conn.execute("UPDATE integrations SET runs_this_week = COALESCE(runs_this_week, 0) + 1, updated_at = ? WHERE id = ?", (utc_now(), integration["id"]))
+            self.conn.commit()
+            return run
 
     def get_run(self, run_id: str) -> dict:
         run = row_to_dict(self.conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone())
@@ -430,6 +753,50 @@ class HarnessApp:
         self.conn.commit()
         return self.get_run(run_id)
 
+    def get_artifact(self, artifact_id: str) -> dict:
+        artifact = row_to_dict(self.conn.execute("SELECT * FROM artifacts WHERE id = ?", (artifact_id,)).fetchone())
+        if not artifact:
+            raise ApiError(404, f"artifact not found: {artifact_id}")
+        try:
+            artifact_path = Path(artifact["path"]).resolve()
+        except Exception as exc:  # noqa: BLE001
+            raise ApiError(500, f"invalid artifact path: {exc}") from exc
+        artifact["exists"] = artifact_path.exists()
+        artifact["size"] = artifact_path.stat().st_size if artifact_path.exists() else 0
+        artifact["content"] = None
+        if artifact_path.exists() and artifact["size"] <= 1024 * 1024 and artifact_path.suffix.lower() in {".txt", ".log", ".md", ".json", ".jsonl"}:
+            artifact["content"] = artifact_path.read_text(encoding="utf-8", errors="replace")
+        return artifact
+
+    def list_audit(self, limit: int = 100) -> dict:
+        limit = max(1, min(limit, 500))
+        return {
+            "audit_events": rows_to_dicts(
+                self.conn.execute("SELECT * FROM audit_events ORDER BY created_at DESC, id DESC LIMIT ?", (limit,)).fetchall()
+            )
+        }
+
+    def update_integration_auth(self, integration_id: str, body: dict) -> dict:
+        integration = self.get_integration(integration_id)
+        spec = integration.get("process_spec") or {}
+        api_key_env = body.get("api_key_env")
+        auth_ref = body.get("auth_ref") or (f"env:{api_key_env}" if api_key_env else integration.get("auth_ref"))
+        if api_key_env:
+            spec["api_key_env"] = api_key_env
+            spec["api_key_ref"] = f"env:{api_key_env}"
+        self.conn.execute(
+            """
+            UPDATE integrations
+            SET process_spec_json = ?, auth_ref = ?, updated_at = ?
+            WHERE id = ?
+            """,
+            (compact_json(spec), auth_ref, utc_now(), integration_id),
+        )
+        append_event(self.conn, "integration.auth.updated", {"integration_id": integration_id})
+        append_audit(self.conn, "integration.auth.updated", {"integration_id": integration_id, "auth_ref": auth_ref})
+        self.conn.commit()
+        return self.get_integration(integration_id)
+
     def create_workspace(self, body: dict) -> dict:
         name = body.get("name")
         root_path = body.get("root_path")
@@ -449,7 +816,11 @@ class HarnessApp:
             """,
             (workspace_id, name, root_path, now, now),
         )
+        if body.get("make_default"):
+            self.state["default_workspace_id"] = workspace_id
+            save_state(self.paths, self.state)
         append_event(self.conn, "workspace.saved", {"workspace_id": workspace_id}, workspace_id=workspace_id)
+        append_audit(self.conn, "workspace.saved", {"workspace_id": workspace_id, "root_path": root_path})
         self.conn.commit()
         return row_to_dict(self.conn.execute("SELECT * FROM workspaces WHERE id = ?", (workspace_id,)).fetchone())
 
@@ -467,28 +838,36 @@ class HarnessApp:
             raise ApiError(400, "kind and role are required")
         if kind == "openai_compatible":
             integration_id = integration_id or "micro_default"
+            api_key_env = body.get("api_key_env") or "ALEXANDRIA_MICRO_API_KEY"
             spec = {
                 "base_url": body.get("base_url") or "local://deterministic",
                 "chat_path": body.get("chat_path") or "/v1/chat/completions",
                 "model": body.get("model") or "deterministic-micro",
-                "api_key_env": body.get("api_key_env") or "ALEXANDRIA_MICRO_API_KEY",
+                "api_key_env": api_key_env,
+                "api_key_ref": body.get("api_key_ref") or f"env:{api_key_env}",
             }
             default_tier = "chat_only"
             capabilities = {"chat": True, "tools": False}
             label = body.get("label") or "OpenAI-compatible micro provider"
         elif kind == "local_command":
             integration_id = integration_id or "local_command"
+            network_mode = body.get("network_mode") or "localhost"
+            write_mode = body.get("write_mode") or "workspace_only"
+            if network_mode not in {"none", "localhost", "full"}:
+                raise ApiError(400, "network_mode must be none, localhost, or full")
+            if write_mode not in {"read_only", "workspace_only", "full"}:
+                raise ApiError(400, "write_mode must be read_only, workspace_only, or full")
             spec = {
                 "executable": body.get("executable") or "powershell",
                 "args": body.get("args") or ["-NoProfile", "-Command", "Write-Output hello"],
                 "cwd": body.get("cwd") or str(self.paths.root),
                 "env_allowlist": body.get("env_allowlist") or [],
-                "secret_env_refs": {},
-                "secret_file_refs": {},
+                "secret_env_refs": body.get("secret_env_refs") or {},
+                "secret_file_refs": body.get("secret_file_refs") or {},
                 "timeout_sec": int(body.get("timeout_sec") or 30),
                 "stdin_mode": "none",
-                "write_mode": body.get("write_mode") or "workspace_only",
-                "network_mode": body.get("network_mode") or "localhost",
+                "write_mode": write_mode,
+                "network_mode": network_mode,
                 "approval_required": False,
             }
             default_tier = body.get("tier") or "dev_agent"
@@ -524,12 +903,19 @@ class HarnessApp:
                 body.get("auth_ref"),
                 default_tier,
                 compact_json(capabilities),
-                body.get("weekly_budget"),
+                int(body["weekly_budget"]) if body.get("weekly_budget") is not None else None,
                 now,
                 now,
             ),
         )
+        if body.get("make_default"):
+            if role == "micro":
+                self.state["default_micro_integration_id"] = integration_id
+            elif role == "specialist":
+                self.state["default_specialist_integration_id"] = integration_id
+            save_state(self.paths, self.state)
         append_event(self.conn, "integration.saved", {"integration_id": integration_id, "kind": kind, "role": role})
+        append_audit(self.conn, "integration.saved", {"integration_id": integration_id, "kind": kind, "role": role})
         self.conn.commit()
         return self.get_integration(integration_id)
 
@@ -572,6 +958,60 @@ def build_handoff_markdown(handoff_id: str, task: str, briefing: dict, integrati
             briefing.get("agent_markdown", ""),
         ]
     )
+
+
+def render_chatgpt_prompt(task: str, briefing: dict, proof: dict) -> str:
+    briefing_json = briefing.get("briefing") or {}
+    sections = briefing_json.get("sections") or {}
+    admitted = sections.get("admitted", {}).get("items") or []
+    supporting = sections.get("supporting", {}).get("items") or []
+    rejected = sections.get("rejected", {}).get("items") or []
+    proof_summary = {
+        "route_id": briefing.get("route_id") or briefing_json.get("route_id"),
+        "decision": proof.get("decision") or proof.get("route_proof", {}).get("decision") or proof.get("error") or "unknown",
+        "selected_ids": proof.get("selected_ids") or proof.get("route_proof", {}).get("selected_ids") or [],
+    }
+
+    def item_lines(items: list[dict], *, include_text: bool = True) -> list[str]:
+        if not items:
+            return ["- None."]
+        lines = []
+        for item in items:
+            item_id = item.get("id", "unknown")
+            text = item.get("text", "") if include_text else ""
+            reason = item.get("reason") or item.get("rejected_reason")
+            if text:
+                lines.append(f"- [{item_id}] {text}")
+            elif reason:
+                lines.append(f"- [{item_id}] rejected_reason={reason} text_hidden=true")
+            else:
+                lines.append(f"- [{item_id}] metadata only")
+        return lines
+
+    lines = [
+        "You are ChatGPT helping with Alexandria.",
+        "",
+        "Task:",
+        task,
+        "",
+        "Context admitted by Alexandria:",
+        *item_lines(admitted),
+        "",
+        "Supporting context:",
+        *item_lines(supporting),
+        "",
+        "Rejected context metadata:",
+        *item_lines(rejected, include_text=False),
+        "",
+        "Route proof summary:",
+        f"route_id={proof_summary['route_id']}",
+        f"decision={proof_summary['decision']}",
+        f"selected_ids={proof_summary['selected_ids']}",
+        "",
+        "Requested output:",
+        "Critique the task and context, call out missing assumptions, and propose the next concrete steps.",
+    ]
+    return "\n".join(lines).strip() + "\n"
 
 
 def safe_id(prefix: str, value: str) -> str:
@@ -625,6 +1065,14 @@ def make_handler(app: HarnessApp):
             self.end_headers()
             self.wfile.write(payload)
 
+        def _send_text(self, status: int, body: str, content_type: str = "text/plain; charset=utf-8") -> None:
+            payload = body.encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
     return Handler
 
 
@@ -636,25 +1084,78 @@ def route_request(app: HarnessApp, method: str, path: str, query: dict, body: di
         return app.health()
     if method == "GET" and path == "/api/bootstrap":
         return app.bootstrap()
+    if method == "GET" and path == "/api/chats":
+        return {"chats": rows_to_dicts(app.conn.execute("SELECT * FROM chats ORDER BY updated_at DESC").fetchall())}
     if method == "POST" and path == "/api/chats":
         return app.create_chat(body)
-    if method == "GET" and path.startswith("/api/chats/"):
-        return app.get_chat(path.rsplit("/", 1)[-1])
     if method == "POST" and path.startswith("/api/chats/") and path.endswith("/messages"):
         chat_id = path.split("/")[3]
         return app.post_message(chat_id, body)
+    if method == "POST" and path.startswith("/api/chats/") and path.endswith("/attach-briefing"):
+        chat_id = path.split("/")[3]
+        briefing_id = body.get("briefing_id")
+        if not briefing_id:
+            raise ApiError(400, "briefing_id is required")
+        briefing = app.get_briefing(briefing_id)
+        assistant = insert_chat_message(
+            app.conn,
+            chat_id=chat_id,
+            role="assistant",
+            actor="@alexandria",
+            content=f"Attached briefing {briefing_id}.",
+            briefing_id=briefing_id,
+            metadata={"action": "briefing.attached"},
+        )
+        append_event(app.conn, "briefing.attached", {"briefing_id": briefing_id, "chat_id": chat_id}, workspace_id=briefing["workspace_id"])
+        app.conn.commit()
+        return {"message": assistant, "chat": app.get_chat(chat_id)}
+    if method == "POST" and path.startswith("/api/chats/") and path.endswith("/handoffs"):
+        chat_id = path.split("/")[3]
+        chat = app.get_chat(chat_id)["chat"]
+        body["chat_id"] = chat_id
+        body.setdefault("workspace_id", chat["workspace_id"])
+        return app.create_handoff(body)
+    if method == "GET" and path.startswith("/api/chats/"):
+        return app.get_chat(path.rsplit("/", 1)[-1])
     if method == "POST" and path == "/api/briefings/compile":
         return app.compile_briefing(body)
     if method == "GET" and path.startswith("/api/briefings/"):
         return app.get_briefing(path.rsplit("/", 1)[-1])
     if method == "GET" and path.startswith("/api/proofs/"):
         return app.get_proof(path.rsplit("/", 1)[-1])
+    if method == "POST" and path == "/api/handoffs/chatgpt":
+        if "base_url" not in body and handler.headers.get("Host"):
+            body["base_url"] = f"http://{handler.headers.get('Host')}"
+        return app.create_chatgpt_handoff(body)
+    if method == "GET" and path.startswith("/api/handoffs/chatgpt/") and path.endswith("/prompt.txt"):
+        handoff_id = path.split("/")[4]
+        handoff = app.mark_chatgpt_handoff_opened(handoff_id, "chatgpt.handoff.copied")
+        handler._send_text(200, handoff["prompt_text"])
+        return _SENT
+    if method == "GET" and path.startswith("/api/handoffs/chatgpt/") and path.endswith("/open"):
+        handoff_id = path.split("/")[4]
+        handler._send_text(200, app.chatgpt_open_page(handoff_id), "text/html; charset=utf-8")
+        return _SENT
+    if method == "GET" and path.startswith("/api/handoffs/chatgpt/"):
+        return app.get_chatgpt_handoff(path.rsplit("/", 1)[-1])
+    if method == "GET" and path == "/api/setup/chatgpt-mcp-guide":
+        return app.setup_chatgpt_mcp_guide()
+    if method == "GET" and path == "/api/handoffs":
+        return {"handoffs": rows_to_dicts(app.conn.execute("SELECT * FROM handoffs ORDER BY created_at DESC").fetchall())}
     if method == "POST" and path == "/api/handoffs":
         return app.create_handoff(body)
-    if method == "GET" and path.startswith("/api/handoffs/"):
-        return app.get_handoff(path.rsplit("/", 1)[-1])
     if method == "POST" and path.startswith("/api/handoffs/") and path.endswith("/schedule"):
         handoff_id = path.split("/")[3]
+        return app.schedule_handoff(handoff_id)
+    if method == "POST" and path.startswith("/api/handoffs/") and path.endswith("/reject"):
+        handoff_id = path.split("/")[3]
+        return app.reject_handoff(handoff_id, body.get("reason"))
+    if method == "GET" and path.startswith("/api/handoffs/"):
+        return app.get_handoff(path.rsplit("/", 1)[-1])
+    if method == "POST" and path == "/api/runs":
+        handoff_id = body.get("handoff_id")
+        if not handoff_id:
+            raise ApiError(400, "handoff_id is required")
         return app.schedule_handoff(handoff_id)
     if method == "GET" and path.startswith("/api/runs/") and path.endswith("/events"):
         run_id = path.split("/")[3]
@@ -669,6 +1170,10 @@ def route_request(app: HarnessApp, method: str, path: str, query: dict, body: di
     if method == "GET" and path == "/api/events/stream":
         send_sse(app, handler, query)
         return _SENT
+    if method == "GET" and path == "/api/audit":
+        return app.list_audit(int((query.get("limit") or ["100"])[0]))
+    if method == "GET" and path.startswith("/api/artifacts/"):
+        return app.get_artifact(path.rsplit("/", 1)[-1])
     if method == "GET" and path == "/api/workspaces":
         return {"workspaces": rows_to_dicts(app.conn.execute("SELECT * FROM workspaces ORDER BY name").fetchall())}
     if method == "POST" and path == "/api/workspaces":
@@ -679,6 +1184,9 @@ def route_request(app: HarnessApp, method: str, path: str, query: dict, body: di
         return {"integrations": rows_to_dicts(app.conn.execute("SELECT * FROM integrations ORDER BY role, id").fetchall())}
     if method == "POST" and path == "/api/integrations":
         return app.create_integration(body)
+    if method == "POST" and path.startswith("/api/integrations/") and path.endswith("/auth"):
+        integration_id = path.split("/")[3]
+        return app.update_integration_auth(integration_id, body)
     if method == "GET" and path.startswith("/api/integrations/") and path.endswith("/test"):
         integration_id = path.split("/")[3]
         return app.test_integration(integration_id)
@@ -695,7 +1203,8 @@ def route_request(app: HarnessApp, method: str, path: str, query: dict, body: di
 
 
 def send_sse(app: HarnessApp, handler, query: dict) -> None:
-    after = int((query.get("after") or ["0"])[0])
+    last_event_id = handler.headers.get("Last-Event-ID")
+    after = int((query.get("after") or [last_event_id or "0"])[0])
     rows = app.conn.execute("SELECT * FROM events WHERE seq > ? ORDER BY seq", (after,)).fetchall()
     payload = "".join(
         f"id: {row['seq']}\nevent: {row['event_type']}\ndata: {json.dumps(row_to_dict(row), ensure_ascii=False)}\n\n"

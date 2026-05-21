@@ -56,6 +56,7 @@ def render_briefing(
             "include_rejected_metadata_in_agent_markdown": True,
         },
         "sections": sections,
+        "packet_response": packet_response,
     }
     markdown = render_agent_markdown(briefing)
     return briefing, markdown

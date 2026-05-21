@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import urllib.parse
 from typing import Any
 
 from .http import request_json
@@ -15,13 +16,18 @@ def chat_with_micro(integration: dict | None, messages: list[dict[str, str]]) ->
         return deterministic_reply(messages)
     chat_path = spec.get("chat_path", "/v1/chat/completions")
     model = spec.get("model", "default")
-    api_key = os.environ.get(spec.get("api_key_env", "ALEXANDRIA_MICRO_API_KEY"), "")
+    api_key_env = spec.get("api_key_env") or ""
+    api_key_ref = spec.get("api_key_ref") or ""
+    if not api_key_env and api_key_ref.startswith("env:"):
+        api_key_env = api_key_ref.removeprefix("env:")
+    api_key = os.environ.get(api_key_env or "ALEXANDRIA_MICRO_API_KEY", "")
     headers = {}
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
+    url = urllib.parse.urljoin(f"{base_url.rstrip('/')}/", chat_path.lstrip("/"))
     response = request_json(
         "POST",
-        f"{base_url.rstrip('/')}{chat_path}",
+        url,
         {"model": model, "messages": messages, "stream": False},
         headers=headers,
         timeout=30,

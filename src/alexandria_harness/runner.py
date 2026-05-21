@@ -4,7 +4,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from .db import append_event, next_id, row_to_dict
+from .db import append_audit, append_event, next_id, row_to_dict, rows_to_dicts
 from .util import compact_json, parse_json, utc_now, write_json
 
 
@@ -23,6 +23,13 @@ def schedule_local_run(conn, paths, handoff: dict, integration: dict, briefing: 
     briefing_path = run_dir / "briefing.md"
     if briefing:
         briefing_path.write_text(briefing.get("agent_markdown", ""), encoding="utf-8")
+        briefing_json = briefing.get("briefing") or {}
+        write_json(run_dir / "briefing.json", briefing_json)
+        write_json(run_dir / "packet.json", briefing_json.get("packet_response") or {})
+        write_json(
+            run_dir / "proof.json",
+            (briefing_json.get("sections") or {}).get("route_proof_summary") or {},
+        )
     request = {
         "handoff": handoff,
         "integration_id": integration["id"],
@@ -56,6 +63,7 @@ def schedule_local_run(conn, paths, handoff: dict, integration: dict, briefing: 
     )
     append_event(conn, "run.created", {"run_id": run_id}, run_id=run_id, handoff_id=handoff["id"], workspace_id=workspace_id)
     append_event(conn, "run.started", {"run_id": run_id}, run_id=run_id, handoff_id=handoff["id"], workspace_id=workspace_id)
+    append_audit(conn, "run.started", {"run_id": run_id, "handoff_id": handoff["id"], "integration_id": integration["id"]})
     if handoff.get("briefing_id"):
         append_event(
             conn,
@@ -110,6 +118,7 @@ def schedule_local_run(conn, paths, handoff: dict, integration: dict, briefing: 
     (run_dir / "stdout.log").write_text(stdout_text, encoding="utf-8")
     (run_dir / "stderr.log").write_text(stderr_text, encoding="utf-8")
     (run_dir / "final.md").write_text(stdout_text if stdout_text else stderr_text, encoding="utf-8")
+    write_json(run_dir / "files_changed.json", [])
     for line in stdout_text.splitlines():
         append_event(conn, "agent.stdout", {"line": line}, actor=f"integration:{integration['id']}", run_id=run_id, handoff_id=handoff["id"], workspace_id=workspace_id)
     for line in stderr_text.splitlines():
@@ -144,5 +153,37 @@ def schedule_local_run(conn, paths, handoff: dict, integration: dict, briefing: 
         ("completed" if status == "completed" else "failed", handoff.get("requested_tier"), completed_at, handoff["id"]),
     )
     append_event(conn, f"run.{status}", {"run_id": run_id, "failure_reason": failure_reason}, run_id=run_id, handoff_id=handoff["id"], workspace_id=workspace_id)
+    append_audit(conn, f"run.{status}", {"run_id": run_id, "failure_reason": failure_reason})
+    events = rows_to_dicts(conn.execute("SELECT * FROM events WHERE run_id = ? ORDER BY seq", (run_id,)).fetchall())
+    with (run_dir / "events.jsonl").open("w", encoding="utf-8") as handle:
+        for event in events:
+            handle.write(compact_json(event))
+            handle.write("\n")
+    artifact_files = [
+        ("briefing_markdown", "briefing.md"),
+        ("briefing_json", "briefing.json"),
+        ("packet_json", "packet.json"),
+        ("proof_json", "proof.json"),
+        ("stdout", "stdout.log"),
+        ("stderr", "stderr.log"),
+        ("final", "final.md"),
+        ("request", "request.json"),
+        ("events", "events.jsonl"),
+        ("files_changed", "files_changed.json"),
+    ]
+    existing = {row["path"] for row in conn.execute("SELECT path FROM artifacts WHERE run_id = ?", (run_id,)).fetchall()}
+    for kind, file_name in artifact_files:
+        path = run_dir / file_name
+        if not path.exists() or str(path) in existing:
+            continue
+        artifact_id = next_id(conn, "artifacts", "art")
+        conn.execute(
+            """
+            INSERT INTO artifacts(id, run_id, kind, path, metadata_json, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (artifact_id, run_id, kind, str(path), compact_json({}), utc_now()),
+        )
+        append_event(conn, "artifact.created", {"artifact_id": artifact_id, "kind": kind}, run_id=run_id, handoff_id=handoff["id"], workspace_id=workspace_id)
     conn.commit()
     return row_to_dict(conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone())

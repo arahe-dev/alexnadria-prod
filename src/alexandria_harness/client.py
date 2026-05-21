@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from .config import daemon_url
-from .http import request_json
+from .http import request_json, request_text
 
 
 class HarnessClient:
@@ -22,6 +22,9 @@ class HarnessClient:
             body["workspace_id"] = workspace_id
         return request_json("POST", f"{self.base_url}/api/chats", body, timeout=5)
 
+    def chats(self) -> dict:
+        return request_json("GET", f"{self.base_url}/api/chats", timeout=5)
+
     def get_chat(self, chat_id: str) -> dict:
         return request_json("GET", f"{self.base_url}/api/chats/{chat_id}", timeout=5)
 
@@ -39,6 +42,15 @@ class HarnessClient:
 
     def create_handoff(self, **body) -> dict:
         return request_json("POST", f"{self.base_url}/api/handoffs", body, timeout=30)
+
+    def handoffs(self) -> dict:
+        return request_json("GET", f"{self.base_url}/api/handoffs", timeout=10)
+
+    def get_handoff(self, handoff_id: str) -> dict:
+        return request_json("GET", f"{self.base_url}/api/handoffs/{handoff_id}", timeout=10)
+
+    def reject_handoff(self, handoff_id: str, reason: str | None = None) -> dict:
+        return request_json("POST", f"{self.base_url}/api/handoffs/{handoff_id}/reject", {"reason": reason}, timeout=10)
 
     def schedule(self, handoff_id: str) -> dict:
         return request_json("POST", f"{self.base_url}/api/handoffs/{handoff_id}/schedule", {}, timeout=60)
@@ -72,6 +84,30 @@ class HarnessClient:
 
     def test_integration(self, integration_id: str) -> dict:
         return request_json("POST", f"{self.base_url}/api/integrations/{integration_id}/test", {}, timeout=30)
+
+    def update_integration_auth(self, integration_id: str, **body) -> dict:
+        return request_json("POST", f"{self.base_url}/api/integrations/{integration_id}/auth", body, timeout=10)
+
+    def create_chatgpt_handoff(self, **body) -> dict:
+        return request_json("POST", f"{self.base_url}/api/handoffs/chatgpt", body, timeout=30)
+
+    def get_chatgpt_handoff(self, handoff_id: str) -> dict:
+        return request_json("GET", f"{self.base_url}/api/handoffs/chatgpt/{handoff_id}", timeout=10)
+
+    def chatgpt_prompt(self, handoff_id: str) -> str:
+        return request_text("GET", f"{self.base_url}/api/handoffs/chatgpt/{handoff_id}/prompt.txt", timeout=10)
+
+    def chatgpt_open_page(self, handoff_id: str) -> str:
+        return request_text("GET", f"{self.base_url}/api/handoffs/chatgpt/{handoff_id}/open", timeout=10)
+
+    def setup_chatgpt_mcp_guide(self) -> dict:
+        return request_json("GET", f"{self.base_url}/api/setup/chatgpt-mcp-guide", timeout=10)
+
+    def audit(self, limit: int = 100) -> dict:
+        return request_json("GET", f"{self.base_url}/api/audit?limit={limit}", timeout=10)
+
+    def artifact(self, artifact_id: str) -> dict:
+        return request_json("GET", f"{self.base_url}/api/artifacts/{artifact_id}", timeout=10)
 
     def shutdown(self) -> dict:
         return request_json("POST", f"{self.base_url}/api/shutdown", {}, timeout=5)

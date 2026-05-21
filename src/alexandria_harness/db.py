@@ -9,7 +9,7 @@ from .config import HarnessPaths, ensure_dirs, load_state
 from .util import compact_json, parse_json, utc_now
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 def connect(db_path: Path) -> sqlite3.Connection:
@@ -112,6 +112,22 @@ def migrate(conn: sqlite3.Connection) -> None:
           completed_at TEXT
         );
 
+        CREATE TABLE IF NOT EXISTS chatgpt_handoffs(
+          id TEXT PRIMARY KEY,
+          chat_id TEXT,
+          workspace_id TEXT NOT NULL,
+          briefing_id TEXT,
+          route_id TEXT,
+          title TEXT NOT NULL,
+          prompt_text TEXT NOT NULL,
+          prompt_sha256 TEXT NOT NULL,
+          chatgpt_url TEXT,
+          local_open_url TEXT NOT NULL,
+          metadata_json TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          opened_at TEXT
+        );
+
         CREATE TABLE IF NOT EXISTS runs(
           id TEXT PRIMARY KEY,
           workspace_id TEXT NOT NULL,
@@ -161,18 +177,67 @@ def migrate(conn: sqlite3.Connection) -> None:
           created_at TEXT NOT NULL
         );
 
+        CREATE TABLE IF NOT EXISTS tool_calls(
+          id TEXT PRIMARY KEY,
+          run_id TEXT NOT NULL,
+          tool_name TEXT NOT NULL,
+          request_json TEXT NOT NULL,
+          status TEXT NOT NULL,
+          result_json TEXT,
+          created_at TEXT NOT NULL,
+          completed_at TEXT
+        );
+
+        CREATE TABLE IF NOT EXISTS approvals(
+          id TEXT PRIMARY KEY,
+          run_id TEXT,
+          action_type TEXT NOT NULL,
+          request_json TEXT NOT NULL,
+          status TEXT NOT NULL,
+          decided_by TEXT,
+          decided_at TEXT,
+          created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS audit_events(
+          id TEXT PRIMARY KEY,
+          actor TEXT NOT NULL,
+          event_type TEXT NOT NULL,
+          payload_json TEXT NOT NULL,
+          created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS audience_grants(
+          id TEXT PRIMARY KEY,
+          integration_id TEXT,
+          workspace_id TEXT NOT NULL,
+          scope TEXT NOT NULL DEFAULT 'briefing_export',
+          audience TEXT NOT NULL DEFAULT 'local_agent',
+          granted_by TEXT NOT NULL,
+          granted_at TEXT NOT NULL,
+          expires_at TEXT,
+          revoked_at TEXT,
+          UNIQUE(integration_id, workspace_id, scope, audience)
+        );
+
         CREATE UNIQUE INDEX IF NOT EXISTS uniq_events_idempotency
         ON events(actor, command_id, idempotency_key)
         WHERE idempotency_key IS NOT NULL;
         """
     )
-    current = conn.execute(
-        "SELECT version FROM schema_migrations WHERE version = ?", (SCHEMA_VERSION,)
-    ).fetchone()
-    if current is None:
+    applied = {
+        row["version"]
+        for row in conn.execute("SELECT version FROM schema_migrations").fetchall()
+    }
+    if 1 not in applied:
         conn.execute(
             "INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)",
-            (SCHEMA_VERSION, "initial_cli_harness", utc_now()),
+            (1, "initial_cli_harness", utc_now()),
+        )
+    if 2 not in applied:
+        conn.execute(
+            "INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)",
+            (2, "plan_v2_control_board_surfaces", utc_now()),
         )
     conn.commit()
 
@@ -263,6 +328,8 @@ def row_to_dict(row: sqlite3.Row | None) -> dict | None:
         "briefing_json",
         "capability_snapshot_json",
         "payload_json",
+        "request_json",
+        "result_json",
     ):
         if key in value:
             value[key[:-5] if key.endswith("_json") else key] = parse_json(value.pop(key), {})
@@ -324,6 +391,25 @@ def append_event(
         ),
     )
     row = conn.execute("SELECT * FROM events WHERE id = ?", (event_id,)).fetchone()
+    return row_to_dict(row)
+
+
+def append_audit(
+    conn: sqlite3.Connection,
+    event_type: str,
+    payload: dict,
+    *,
+    actor: str = "daemon",
+) -> dict:
+    audit_id = next_id(conn, "audit_events", "aud")
+    conn.execute(
+        """
+        INSERT INTO audit_events(id, actor, event_type, payload_json, created_at)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        (audit_id, actor, event_type, compact_json(payload), utc_now()),
+    )
+    row = conn.execute("SELECT * FROM audit_events WHERE id = ?", (audit_id,)).fetchone()
     return row_to_dict(row)
 
 

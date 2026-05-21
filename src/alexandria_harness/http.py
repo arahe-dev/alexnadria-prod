@@ -40,5 +40,24 @@ def request_json(method: str, url: str, body: Any = None, headers: dict | None =
         raise HttpError(0, f"Cannot reach {url}: {exc.reason}") from exc
 
 
+def request_text(method: str, url: str, body: Any = None, headers: dict | None = None, timeout: float = 10) -> str:
+    data = None
+    all_headers = {"Accept": "text/plain, text/html"}
+    if headers:
+        all_headers.update(headers)
+    if body is not None:
+        data = json.dumps(body).encode("utf-8")
+        all_headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, headers=all_headers, method=method.upper())
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as response:
+            return response.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        raw = exc.read().decode("utf-8", errors="replace")
+        raise HttpError(exc.code, f"HTTP {exc.code} from {url}", raw) from exc
+    except urllib.error.URLError as exc:
+        raise HttpError(0, f"Cannot reach {url}: {exc.reason}") from exc
+
+
 def encode_query(params: dict[str, Any]) -> str:
     return urllib.parse.urlencode({k: v for k, v in params.items() if v is not None})

@@ -36,7 +36,7 @@ def main(argv: list[str] | None = None) -> int:
         return interactive()
     command = args.command
     if command == "setup":
-        return cmd_setup()
+        return cmd_setup(args, mode=args.mode)
     if command == "status":
         return cmd_status(mode=args.mode)
     if command == "harness":
@@ -55,6 +55,12 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_schedule(args.handoff_id)
     if command == "run":
         return cmd_run(args)
+    if command == "chatgpt":
+        return cmd_chatgpt(args, mode=args.mode)
+    if command == "audit":
+        return cmd_audit(args, mode=args.mode)
+    if command == "artifact":
+        return cmd_artifact(args, mode=args.mode)
     parser.error(f"unknown command {command}")
     return 2
 
@@ -65,7 +71,19 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--print", dest="print_message", nargs="?", const="", help="send one message and exit")
     parser.add_argument("--mode", choices=["text", "json", "rpc"], default="text")
     sub = parser.add_subparsers(dest="command")
-    sub.add_parser("setup")
+    setup = sub.add_parser("setup")
+    setup.add_argument("setup_topic", nargs="?", choices=["chatgpt-mcp"])
+    setup.add_argument("--workspace-root")
+    setup.add_argument("--workspace-name")
+    setup.add_argument("--workspace-id")
+    setup.add_argument("--micro-base-url")
+    setup.add_argument("--micro-chat-path", default="/v1/chat/completions")
+    setup.add_argument("--micro-model")
+    setup.add_argument("--micro-api-key-env")
+    setup.add_argument("--specialist-executable")
+    setup.add_argument("--specialist-args", nargs="*")
+    setup.add_argument("--specialist-cwd")
+    setup.add_argument("--test", action="store_true", help="test configured integrations before returning")
     sub.add_parser("status")
 
     harness = sub.add_parser("harness")
@@ -91,6 +109,10 @@ def build_parser() -> argparse.ArgumentParser:
     i_inspect.add_argument("integration_id")
     i_test = integration_sub.add_parser("test")
     i_test.add_argument("integration_id")
+    i_auth = integration_sub.add_parser("auth")
+    i_auth.add_argument("integration_id")
+    i_auth.add_argument("--api-key-env")
+    i_auth.add_argument("--auth-ref")
     i_add = integration_sub.add_parser("add")
     i_add.add_argument("kind", choices=["openai-compatible", "local-command"])
     i_add.add_argument("--id")
@@ -99,11 +121,14 @@ def build_parser() -> argparse.ArgumentParser:
     i_add.add_argument("--chat-path")
     i_add.add_argument("--model")
     i_add.add_argument("--api-key-env")
+    i_add.add_argument("--api-key-ref")
     i_add.add_argument("--executable")
     i_add.add_argument("--args", nargs="*")
     i_add.add_argument("--cwd")
     i_add.add_argument("--tier", default="dev_agent")
     i_add.add_argument("--network", default="localhost")
+    i_add.add_argument("--write-mode", default="workspace_only")
+    i_add.add_argument("--weekly-budget", type=int)
 
     briefing = sub.add_parser("briefing")
     briefing_sub = briefing.add_subparsers(dest="briefing_command", required=True)
@@ -119,6 +144,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     handoff = sub.add_parser("handoff")
     handoff_sub = handoff.add_subparsers(dest="handoff_command", required=True)
+    handoff_sub.add_parser("list")
+    h_inspect = handoff_sub.add_parser("inspect")
+    h_inspect.add_argument("handoff_id")
+    h_reject = handoff_sub.add_parser("reject")
+    h_reject.add_argument("handoff_id")
+    h_reject.add_argument("--reason")
     h_create = handoff_sub.add_parser("create")
     h_create.add_argument("--workspace", default="workspace_default")
     h_create.add_argument("--target", default="local_command")
@@ -138,17 +169,105 @@ def build_parser() -> argparse.ArgumentParser:
     r_events.add_argument("run_id")
     r_stop = run_sub.add_parser("stop")
     r_stop.add_argument("run_id")
+
+    chatgpt = sub.add_parser("chatgpt")
+    chatgpt_sub = chatgpt.add_subparsers(dest="chatgpt_command", required=True)
+    cg_handoff = chatgpt_sub.add_parser("handoff")
+    cg_handoff.add_argument("--chat")
+    cg_handoff.add_argument("--workspace", default="workspace_default")
+    cg_handoff.add_argument("--briefing")
+    cg_handoff.add_argument("--task", required=True)
+    cg_open = chatgpt_sub.add_parser("open")
+    cg_open.add_argument("handoff_id")
+    cg_copy = chatgpt_sub.add_parser("copy")
+    cg_copy.add_argument("handoff_id")
+    cg_show = chatgpt_sub.add_parser("show")
+    cg_show.add_argument("handoff_id")
+
+    audit = sub.add_parser("audit")
+    audit_sub = audit.add_subparsers(dest="audit_command", required=True)
+    audit_list = audit_sub.add_parser("list")
+    audit_list.add_argument("--limit", type=int, default=100)
+
+    artifact = sub.add_parser("artifact")
+    artifact_sub = artifact.add_subparsers(dest="artifact_command", required=True)
+    artifact_inspect = artifact_sub.add_parser("inspect")
+    artifact_inspect.add_argument("artifact_id")
     return parser
 
 
-def cmd_setup() -> int:
+def cmd_setup(args, mode: str = "text") -> int:
     paths = paths_from_env()
     ensure_dirs(paths)
     conn = initialize(paths)
     conn.close()
     start_daemon_if_needed()
     client = HarnessClient()
+    if args.setup_topic == "chatgpt-mcp":
+        guide = client.setup_chatgpt_mcp_guide()
+        emit(guide, mode, text=lambda: guide["markdown"])
+        return 0
+
+    if sys.stdin.isatty() and not any(
+        [
+            args.workspace_root,
+            args.micro_base_url,
+            args.micro_model,
+            args.specialist_executable,
+        ]
+    ):
+        args.workspace_root = prompt_default("Workspace root", str(paths.root))
+        micro_base = prompt_default("OpenAI-compatible base_url", "local://deterministic")
+        args.micro_base_url = micro_base or None
+        if args.micro_base_url and not args.micro_base_url.startswith("local://"):
+            args.micro_model = prompt_default("Model", args.micro_model or "local-model")
+            args.micro_api_key_env = prompt_default("API key env var", args.micro_api_key_env or "ALEXANDRIA_MICRO_API_KEY")
+
+    if args.workspace_root:
+        workspace = client.create_workspace(
+            id=args.workspace_id,
+            name=args.workspace_name or Path(args.workspace_root).name or "workspace",
+            root_path=args.workspace_root,
+            make_default=True,
+        )
+        print(f"workspace: {workspace['id']} {workspace['root_path']}")
+    if args.micro_base_url or args.micro_model:
+        micro = client.create_integration(
+            kind="openai_compatible",
+            id="micro_default",
+            role="micro",
+            base_url=args.micro_base_url or "local://deterministic",
+            chat_path=args.micro_chat_path,
+            model=args.micro_model or "deterministic-micro",
+            api_key_env=args.micro_api_key_env or "ALEXANDRIA_MICRO_API_KEY",
+            make_default=True,
+        )
+        print(f"micro: {micro['id']} {micro['process_spec']['base_url']} model={micro['process_spec']['model']}")
+    if args.specialist_executable:
+        specialist = client.create_integration(
+            kind="local_command",
+            id="local_command",
+            role="specialist",
+            executable=args.specialist_executable,
+            args=args.specialist_args,
+            cwd=args.specialist_cwd,
+            tier="dev_agent",
+            make_default=True,
+        )
+        print(f"specialist: {specialist['id']} {specialist['process_spec']['executable']}")
+    if args.test:
+        for integration_id in ("micro_default", "local_command"):
+            try:
+                result = client.test_integration(integration_id)
+                print(f"test {integration_id}: ok")
+                if result.get("reply"):
+                    print(result["reply"])
+            except Exception as exc:  # noqa: BLE001 - setup reports failed checks
+                print(f"test {integration_id}: failed: {exc}", file=sys.stderr)
     bootstrap = client.bootstrap()
+    if mode in {"json", "rpc"}:
+        emit(bootstrap, mode, text=lambda: "")
+        return 0
     print("Alexandria setup complete.")
     print(f"Daemon: {daemon_url()}")
     print(f"Data: {paths.data_dir}")
@@ -159,6 +278,11 @@ def cmd_setup() -> int:
     for integration in bootstrap.get("integrations", []):
         print(f"  {integration['id']} role={integration['role']} kind={integration['kind']}")
     return 0
+
+
+def prompt_default(label: str, default: str) -> str:
+    value = input(f"{label} [{default}]: ").strip()
+    return value or default
 
 
 def cmd_status(mode: str = "text") -> int:
@@ -220,6 +344,14 @@ def cmd_integration(args) -> int:
         result = client.test_integration(args.integration_id)
         print(json.dumps(result, indent=2, ensure_ascii=False))
         return 0
+    if args.integration_command == "auth":
+        result = client.update_integration_auth(
+            args.integration_id,
+            api_key_env=args.api_key_env,
+            auth_ref=args.auth_ref,
+        )
+        print(f"{result['id']} auth_ref={result.get('auth_ref') or 'none'}")
+        return 0
     if args.integration_command == "add":
         kind = args.kind.replace("-", "_")
         body = {
@@ -230,11 +362,15 @@ def cmd_integration(args) -> int:
             "chat_path": args.chat_path,
             "model": args.model,
             "api_key_env": args.api_key_env,
+            "api_key_ref": args.api_key_ref,
             "executable": args.executable,
             "args": args.args,
             "cwd": args.cwd,
             "tier": args.tier,
             "network_mode": args.network,
+            "write_mode": args.write_mode,
+            "weekly_budget": args.weekly_budget,
+            "make_default": args.role in {"micro", "specialist"},
         }
         result = client.create_integration(**{k: v for k, v in body.items() if v is not None})
         print(f"{result['id']} role={result['role']} kind={result['kind']}")
@@ -325,7 +461,20 @@ def cmd_proof(route_id: str, mode: str = "text") -> int:
 
 def cmd_handoff(args) -> int:
     start_daemon_if_needed()
-    result = HarnessClient().create_handoff(
+    client = HarnessClient()
+    if args.handoff_command == "list":
+        result = client.handoffs()
+        for handoff in result.get("handoffs", []):
+            print(f"{handoff['id']} {handoff['status']} target={handoff['target_integration_id']} {handoff['task']}")
+        return 0
+    if args.handoff_command == "inspect":
+        print(json.dumps(client.get_handoff(args.handoff_id), indent=2, ensure_ascii=False))
+        return 0
+    if args.handoff_command == "reject":
+        result = client.reject_handoff(args.handoff_id, args.reason)
+        print(f"{result['id']} status={result['status']}")
+        return 0
+    result = client.create_handoff(
         workspace_id=args.workspace,
         target=args.target,
         task=args.task,
@@ -372,6 +521,63 @@ def cmd_run(args) -> int:
     return 2
 
 
+def cmd_chatgpt(args, mode: str = "text") -> int:
+    start_daemon_if_needed()
+    client = HarnessClient()
+    if args.chatgpt_command == "handoff":
+        result = client.create_chatgpt_handoff(
+            chat_id=args.chat,
+            workspace_id=args.workspace,
+            briefing_id=args.briefing,
+            task=args.task,
+        )
+        emit(
+            result,
+            mode,
+            text=lambda: f"{result['id']} briefing={result.get('briefing_id')} open={result['local_open_url']}",
+        )
+        return 0
+    if args.chatgpt_command == "show":
+        result = client.get_chatgpt_handoff(args.handoff_id)
+        emit(result, mode, text=lambda: json.dumps(result, indent=2, ensure_ascii=False))
+        return 0
+    if args.chatgpt_command == "copy":
+        prompt = client.chatgpt_prompt(args.handoff_id)
+        if mode in {"json", "rpc"}:
+            print(json.dumps({"handoff_id": args.handoff_id, "prompt_text": prompt}, indent=2, ensure_ascii=False))
+        else:
+            print(prompt, end="")
+        return 0
+    if args.chatgpt_command == "open":
+        result = client.get_chatgpt_handoff(args.handoff_id)
+        emit(result, mode, text=lambda: result["local_open_url"])
+        return 0
+    return 2
+
+
+def cmd_audit(args, mode: str = "text") -> int:
+    start_daemon_if_needed()
+    result = HarnessClient().audit(args.limit)
+    if mode in {"json", "rpc"}:
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+        return 0
+    for event in result.get("audit_events", []):
+        print(f"{event['created_at']} {event['id']} {event['event_type']} {event.get('payload', {})}")
+    return 0
+
+
+def cmd_artifact(args, mode: str = "text") -> int:
+    start_daemon_if_needed()
+    result = HarnessClient().artifact(args.artifact_id)
+    if mode in {"json", "rpc"}:
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+        return 0
+    print(f"{result['id']} kind={result['kind']} path={result['path']} size={result['size']}")
+    if result.get("content") is not None:
+        print(result["content"], end="" if result["content"].endswith("\n") else "\n")
+    return 0
+
+
 def active_or_new_chat(client: HarnessClient) -> dict:
     bootstrap = client.bootstrap()
     chat_id = bootstrap.get("state", {}).get("active_chat_id")
@@ -386,6 +592,8 @@ def format_chat_summary(chat: dict) -> str:
         lines.append("briefings: " + ", ".join(item["id"] for item in chat["briefings"]))
     if chat.get("handoffs"):
         lines.append("handoffs: " + ", ".join(f"{item['id']}:{item['status']}" for item in chat["handoffs"]))
+    if chat.get("chatgpt_handoffs"):
+        lines.append("chatgpt: " + ", ".join(item["id"] for item in chat["chatgpt_handoffs"]))
     if chat.get("runs"):
         lines.append("runs: " + ", ".join(f"{item['id']}:{item['status']}" for item in chat["runs"]))
     lines.append("messages:")

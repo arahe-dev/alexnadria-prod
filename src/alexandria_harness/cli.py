@@ -31,14 +31,16 @@ def main(argv: list[str] | None = None) -> int:
     if args.print_message is not None:
         return cmd_print(args.print_message, mode=args.mode)
     if args.continue_chat:
-        return cmd_continue(mode=args.mode)
+        return cmd_continue(mode=args.mode, plain=args.plain)
     if not args.command:
-        return interactive()
+        return interactive(plain=args.plain)
     command = args.command
     if command == "setup":
         return cmd_setup(args, mode=args.mode)
     if command == "status":
         return cmd_status(mode=args.mode)
+    if command == "tui":
+        return interactive(plain=False)
     if command == "harness":
         return cmd_harness(args)
     if command == "workspace":
@@ -72,6 +74,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--continue", dest="continue_chat", action="store_true", help="resume the last chat")
     parser.add_argument("--print", dest="print_message", nargs="?", const="", help="send one message and exit")
     parser.add_argument("--mode", choices=["text", "json", "rpc"], default="text")
+    parser.add_argument("--plain", action="store_true", help="use the plain REPL instead of the dashboard TUI")
     sub = parser.add_subparsers(dest="command")
     setup = sub.add_parser("setup")
     setup.add_argument("setup_topic", nargs="?", choices=["chatgpt-mcp"])
@@ -87,6 +90,7 @@ def build_parser() -> argparse.ArgumentParser:
     setup.add_argument("--specialist-cwd")
     setup.add_argument("--test", action="store_true", help="test configured integrations before returning")
     sub.add_parser("status")
+    sub.add_parser("tui")
 
     harness = sub.add_parser("harness")
     harness_sub = harness.add_subparsers(dest="harness_command", required=True)
@@ -111,6 +115,11 @@ def build_parser() -> argparse.ArgumentParser:
     i_inspect.add_argument("integration_id")
     i_test = integration_sub.add_parser("test")
     i_test.add_argument("integration_id")
+    i_doctor = integration_sub.add_parser("doctor")
+    i_doctor.add_argument("integration_id")
+    i_doctor.add_argument("--smoke", action="store_true", help="run a short handoff through this integration")
+    i_doctor.add_argument("--task")
+    i_doctor.add_argument("--timeout-sec", type=int)
     i_auth = integration_sub.add_parser("auth")
     i_auth.add_argument("integration_id")
     i_auth.add_argument("--api-key-env")
@@ -136,6 +145,8 @@ def build_parser() -> argparse.ArgumentParser:
     i_add.add_argument("--timeout-sec", type=int)
     i_add.add_argument("--prompt-mode", choices=["none", "append_arg", "prompt_file_arg", "at_prompt_file_arg", "stdin"])
     i_add.add_argument("--approval-required", action="store_true")
+    i_add.add_argument("--async-run", action="store_true")
+    i_add.add_argument("--inherit-env", action="store_true", help="only effective for full_trust_local integrations")
 
     briefing = sub.add_parser("briefing")
     briefing_sub = briefing.add_subparsers(dest="briefing_command", required=True)
@@ -361,6 +372,35 @@ def cmd_integration(args) -> int:
         result = client.test_integration(args.integration_id)
         print(json.dumps(result, indent=2, ensure_ascii=False))
         return 0
+    if args.integration_command == "doctor":
+        result = client.doctor_integration(
+            args.integration_id,
+            run_smoke=args.smoke,
+            task=args.task,
+            timeout_sec=args.timeout_sec,
+        )
+        if result.get("ok"):
+            print(f"{result['integration_id']}: ok")
+        else:
+            print(f"{result['integration_id']}: not ready")
+        print(f"kind: {result['kind']}")
+        print(f"diagnosis: {result['diagnosis']}")
+        print(f"executable: {result.get('executable') or 'none'}")
+        print(f"path: {result.get('executable_path') or 'not found'}")
+        print(f"prompt: {result.get('prompt_delivery_mode') or 'none'}")
+        print(f"approval_required: {result.get('default_approval_required')}")
+        if result.get("setup_command"):
+            print(f"setup: {result['setup_command']}")
+        if result.get("health_command"):
+            print("health: " + " ".join(str(part) for part in result["health_command"]))
+        if result.get("smoke"):
+            smoke = result["smoke"]
+            print(f"smoke: {smoke.get('status') or ('ok' if smoke.get('ok') else 'failed')}")
+            if smoke.get("run_id"):
+                print(f"run: {smoke['run_id']}")
+            if smoke.get("final"):
+                print(smoke["final"])
+        return 0
     if args.integration_command == "auth":
         result = client.update_integration_auth(
             args.integration_id,
@@ -392,6 +432,8 @@ def cmd_integration(args) -> int:
             "timeout_sec": args.timeout_sec,
             "prompt_mode": args.prompt_mode,
             "approval_required": args.approval_required,
+            "async_run": args.async_run,
+            "inherit_env": args.inherit_env,
             "make_default": args.role in {"micro", "specialist"},
         }
         result = client.create_integration(**{k: v for k, v in body.items() if v is not None})
@@ -410,24 +452,21 @@ def cmd_print(message: str, mode: str = "text") -> int:
     return 0
 
 
-def cmd_continue(mode: str = "text") -> int:
+def cmd_continue(mode: str = "text", plain: bool = False) -> int:
     start_daemon_if_needed()
     client = HarnessClient()
     chat = active_or_new_chat(client)
-    if mode != "text" or not sys.stdin.isatty():
-        emit(chat, mode, text=lambda: format_chat_summary(chat))
-        return 0
-    print(format_chat_summary(chat))
-    return repl(client, chat["chat"]["id"])
+    emit(chat, mode, text=lambda: format_chat_summary(chat))
+    return 0
 
 
-def interactive() -> int:
+def interactive(plain: bool = False) -> int:
     start_daemon_if_needed()
     client = HarnessClient()
     chat = active_or_new_chat(client)
-    print("Alexandria CLI. Type /q to quit.")
-    print(format_chat_summary(chat))
     if not sys.stdin.isatty():
+        print("Alexandria CLI. Type /q to quit.")
+        print(format_chat_summary(chat))
         for raw in sys.stdin:
             line = raw.strip()
             line = line.lstrip("\ufeff")
@@ -439,6 +478,10 @@ def interactive() -> int:
             result = client.post_message(chat["chat"]["id"], line)
             print(result["assistant_message"]["content"])
         return 0
+    if not plain:
+        return tui_loop(client, chat["chat"]["id"])
+    print("Alexandria CLI. Type /q to quit.")
+    print(format_chat_summary(chat))
     return repl(client, chat["chat"]["id"])
 
 
@@ -456,6 +499,65 @@ def repl(client: HarnessClient, chat_id: str) -> int:
             return 0
         result = client.post_message(chat_id, line)
         print(result["assistant_message"]["content"])
+
+
+def tui_loop(client: HarnessClient, chat_id: str) -> int:
+    while True:
+        chat = client.get_chat(chat_id)
+        render_tui(chat)
+        try:
+            line = input("you> ").strip().lstrip("\ufeff")
+        except EOFError:
+            print()
+            return 0
+        if not line:
+            continue
+        if line in {"/q", "/quit", "q"}:
+            return 0
+        result = client.post_message(chat_id, line)
+        chat = result.get("chat") or client.get_chat(chat_id)
+        render_tui(chat)
+        print(result["assistant_message"]["content"])
+        if not sys.stdin.isatty():
+            return 0
+
+
+def render_tui(chat: dict) -> None:
+    if sys.stdout.isatty():
+        print("\033[2J\033[H", end="")
+    chat_row = chat["chat"]
+    width = max(72, min(120, terminal_width()))
+    print("Alexandria".ljust(width - 24) + f"{chat_row['id']}  {chat_row['workspace_id']}")
+    print("=" * width)
+    print("Chat")
+    for msg in chat.get("messages", [])[-10:]:
+        actor = msg["actor"][:14].rjust(14)
+        content = compact_line(msg["content"], width - 18)
+        print(f"{actor}  {content}")
+    print("-" * width)
+    print("State")
+    latest_briefing = (chat.get("briefings") or [None])[-1]
+    latest_handoff = (chat.get("handoffs") or [None])[-1]
+    latest_run = (chat.get("runs") or [None])[-1]
+    print(f"briefing: {latest_briefing['id'] + ' route=' + str(latest_briefing.get('route_id')) if latest_briefing else 'none'}")
+    print(f"handoff : {latest_handoff['id'] + ' ' + latest_handoff['status'] + ' target=' + latest_handoff['target_integration_id'] if latest_handoff else 'none'}")
+    print(f"run     : {latest_run['id'] + ' ' + latest_run['status'] if latest_run else 'none'}")
+    print("-" * width)
+    print("@micro  @reviewer  @specialist    /brief  /handoff  /schedule  /runs  /tools  /approve  /status  /q")
+
+
+def terminal_width() -> int:
+    try:
+        return os.get_terminal_size().columns
+    except OSError:
+        return 100
+
+
+def compact_line(value: str, max_len: int) -> str:
+    clean = " ".join(value.splitlines()).strip()
+    if len(clean) <= max_len:
+        return clean
+    return clean[: max(0, max_len - 3)] + "..."
 
 
 def cmd_briefing(args) -> int:
@@ -541,17 +643,22 @@ def cmd_run(args, mode: str = "text") -> int:
         emit(result, mode, text=lambda: f"{result['run']['id']} status={result['run']['status']}")
         return 0
     if args.run_command == "watch":
-        result = client.run_events(args.run_id)
         if mode in {"json", "rpc"}:
+            result = client.run_events(args.run_id)
             run = client.get_run(args.run_id)["run"]
             print(json.dumps({"run": run, "events": result.get("events", [])}, indent=2, ensure_ascii=False))
             return 0
-        for event in result.get("events", []):
+        terminal = {"run.completed", "run.failed", "run.stopped"}
+        for event in client.stream_events(after=0, timeout=None):
+            if event.get("run_id") != args.run_id:
+                continue
             payload = event.get("payload", {})
             if event["event_type"] in {"agent.stdout", "agent.stderr"}:
                 print(payload.get("line", ""))
             else:
                 print(f"{event['seq']} {event['event_type']}")
+            if event["event_type"] in terminal:
+                break
         run = client.get_run(args.run_id)["run"]
         print(f"run {run['id']} {run['status']}")
         return 0

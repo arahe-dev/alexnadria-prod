@@ -4,7 +4,11 @@ import argparse
 import hashlib
 import html
 import json
+import os
+import shutil
+import subprocess
 import threading
+import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -25,7 +29,7 @@ from .db import (
     rows_to_dicts,
 )
 from .micro_provider import chat_with_micro, chat_with_micro_tools
-from .runner import recover_interrupted_runs, schedule_local_run
+from .runner import ProcessRegistry, process_alive, recover_interrupted_runs, schedule_local_run
 from .util import compact_json, utc_now
 
 
@@ -36,6 +40,19 @@ class ApiError(Exception):
         self.message = message
 
 
+class EventBus:
+    def __init__(self) -> None:
+        self.condition = threading.Condition()
+
+    def notify(self) -> None:
+        with self.condition:
+            self.condition.notify_all()
+
+    def wait(self, timeout: float) -> None:
+        with self.condition:
+            self.condition.wait(timeout=timeout)
+
+
 class HarnessApp:
     def __init__(self, paths=None):
         self.paths = paths or paths_from_env()
@@ -43,8 +60,15 @@ class HarnessApp:
         self.state = load_state(self.paths)
         self.core = AlexandriaClient(self.state.get("core_base_url") or core_url())
         self.lock = threading.RLock()
+        self.event_bus = EventBus()
+        self.process_registry = ProcessRegistry()
         self.shutdown_callback = None
         recover_interrupted_runs(self.conn)
+
+    def emit_event(self, event_type: str, payload: dict, **kwargs) -> dict:
+        row = append_event(self.conn, event_type, payload, **kwargs)
+        self.event_bus.notify()
+        return row
 
     def health(self) -> dict:
         core = {}
@@ -998,7 +1022,7 @@ button, a.button {{ display: inline-block; margin: 8px 8px 8px 0; padding: 8px 1
             weekly_budget = integration.get("weekly_budget")
             runs_this_week = integration.get("runs_this_week") or 0
             if weekly_budget is not None and runs_this_week >= weekly_budget:
-                append_event(self.conn, "handoff.rejected", {"handoff_id": handoff_id, "reason": "weekly_budget_exhausted"}, handoff_id=handoff_id, workspace_id=handoff["workspace_id"])
+                self.emit_event("handoff.rejected", {"handoff_id": handoff_id, "reason": "weekly_budget_exhausted"}, handoff_id=handoff_id, workspace_id=handoff["workspace_id"])
                 append_audit(self.conn, "handoff.rejected", {"handoff_id": handoff_id, "reason": "weekly_budget_exhausted"})
                 self.conn.commit()
                 raise ApiError(403, f"integration budget exhausted: {integration['id']}")
@@ -1007,17 +1031,28 @@ button, a.button {{ display: inline-block; margin: 8px 8px 8px 0; padding: 8px 1
             if process_spec.get("approval_required") and not self._has_schedule_approval(handoff_id, approval_id):
                 approval = self._request_schedule_approval(handoff, integration, process_spec)
                 return {"kind": "approval_required", "approval": approval, "handoff": self.get_handoff(handoff_id)}
-            now = utc_now()
-            self.conn.execute("UPDATE handoffs SET status = 'scheduled', scheduled_at = ? WHERE id = ?", (now, handoff_id))
-            append_event(self.conn, "handoff.scheduled", {"handoff_id": handoff_id}, handoff_id=handoff_id, workspace_id=handoff["workspace_id"])
-            append_audit(self.conn, "handoff.scheduled", {"handoff_id": handoff_id, "integration_id": integration["id"]})
-            self.conn.commit()
             if integration["kind"] not in {"local_command", "opencode_go", "codex_go", "pi", "codex"}:
                 raise ApiError(400, f"integration kind cannot be scheduled: {integration['kind']}")
-            run = schedule_local_run(self.conn, self.paths, handoff, integration, briefing)
+            now = utc_now()
+            self.conn.execute("UPDATE handoffs SET status = 'scheduled', scheduled_at = ? WHERE id = ?", (now, handoff_id))
+            self.emit_event("handoff.scheduled", {"handoff_id": handoff_id}, handoff_id=handoff_id, workspace_id=handoff["workspace_id"])
+            append_audit(self.conn, "handoff.scheduled", {"handoff_id": handoff_id, "integration_id": integration["id"]})
+            self.conn.commit()
+        run = schedule_local_run(
+            self.conn,
+            self.paths,
+            handoff,
+            integration,
+            briefing,
+            registry=self.process_registry,
+            emit_event=self.emit_event,
+            db_lock=self.lock,
+            wait=not bool(process_spec.get("async_run")),
+        )
+        with self.lock:
             self.conn.execute("UPDATE integrations SET runs_this_week = COALESCE(runs_this_week, 0) + 1, updated_at = ? WHERE id = ?", (utc_now(), integration["id"]))
             self.conn.commit()
-            return run
+        return run
 
     def _has_schedule_approval(self, handoff_id: str, approval_id: str | None = None) -> bool:
         if approval_id:
@@ -1141,22 +1176,41 @@ button, a.button {{ display: inline-block; margin: 8px 8px 8px 0; padding: 8px 1
         return {"run": run, "artifacts": artifacts, "events": events}
 
     def stop_run(self, run_id: str) -> dict:
-        run = row_to_dict(self.conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone())
-        if not run:
-            raise ApiError(404, f"run not found: {run_id}")
-        if run["status"] in {"completed", "failed", "stopped"}:
-            return self.get_run(run_id)
-        now = utc_now()
-        self.conn.execute("UPDATE runs SET status = 'stopped', completed_at = ? WHERE id = ?", (now, run_id))
-        append_event(
-            self.conn,
-            "run.stopped",
-            {"run_id": run_id},
-            run_id=run_id,
-            handoff_id=run.get("handoff_id"),
-            workspace_id=run.get("workspace_id"),
-        )
-        self.conn.commit()
+        with self.lock:
+            run = row_to_dict(self.conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone())
+            if not run:
+                raise ApiError(404, f"run not found: {run_id}")
+            if run["status"] in {"completed", "failed", "stopped"}:
+                return self.get_run(run_id)
+            self.conn.execute("UPDATE runs SET status = 'stopping', heartbeat_at = ? WHERE id = ?", (utc_now(), run_id))
+            self.emit_event(
+                "run.stopping",
+                {"run_id": run_id},
+                run_id=run_id,
+                handoff_id=run.get("handoff_id"),
+                workspace_id=run.get("workspace_id"),
+            )
+            self.conn.commit()
+        registered = self.process_registry.get(run_id) is not None
+        killed = self.process_registry.terminate(run_id)
+        if not killed and run.get("pid") and process_alive(run.get("pid")):
+            if os.name == "nt" and shutil.which("taskkill"):
+                subprocess.run(["taskkill", "/PID", str(run["pid"]), "/T", "/F"], text=True, capture_output=True, timeout=10)
+            elif os.name != "nt":
+                os.kill(int(run["pid"]), 15)
+            killed = True
+        with self.lock:
+            now = utc_now()
+            self.conn.execute("UPDATE runs SET status = 'stopped', failure_reason = 'stopped', completed_at = ? WHERE id = ?", (now, run_id))
+            if not registered:
+                self.emit_event(
+                    "run.stopped",
+                    {"run_id": run_id, "killed": killed},
+                    run_id=run_id,
+                    handoff_id=run.get("handoff_id"),
+                    workspace_id=run.get("workspace_id"),
+                )
+            self.conn.commit()
         return self.get_run(run_id)
 
     def get_artifact(self, artifact_id: str) -> dict:
@@ -1280,6 +1334,19 @@ button, a.button {{ display: inline-block; margin: 8px 8px 8px 0; padding: 8px 1
                 args.extend(["--model", model])
         else:
             raise ApiError(400, f"unsupported specialist kind: {kind}")
+        prompt_mode = body.get("prompt_mode") or ("stdin" if kind == "codex_go" else "append_arg")
+        setup_commands = {
+            "opencode_go": "opencode --version",
+            "codex_go": "codex-go --version",
+            "pi": "pi --version",
+            "codex": "codex --version",
+        }
+        health_commands = {
+            "opencode_go": [executable, "--version"],
+            "codex_go": [executable, "--version"],
+            "pi": [executable, "--version"],
+            "codex": [executable, "--version"],
+        }
         return {
             "adapter": kind,
             "executable": executable,
@@ -1290,10 +1357,17 @@ button, a.button {{ display: inline-block; margin: 8px 8px 8px 0; padding: 8px 1
             "secret_file_refs": body.get("secret_file_refs") or {},
             "timeout_sec": int(body.get("timeout_sec") or 120),
             "stdin_mode": "none",
-            "prompt_mode": body.get("prompt_mode") or ("stdin" if kind == "codex_go" else "append_arg"),
+            "prompt_mode": prompt_mode,
+            "prompt_delivery_mode": prompt_mode,
             "write_mode": write_mode,
             "network_mode": network_mode,
-            "approval_required": bool(body.get("approval_required")),
+            "approval_required": bool(body.get("approval_required", True)),
+            "default_approval_required": True,
+            "async_run": bool(body.get("async_run")),
+            "inherit_env": bool(body.get("inherit_env")),
+            "setup_command": setup_commands[kind],
+            "health_command": health_commands[kind],
+            "artifact_expectations": ["stdout.log", "stderr.log", "final.md", "events.jsonl"],
         }
 
     def create_integration(self, body: dict) -> dict:
@@ -1336,6 +1410,8 @@ button, a.button {{ display: inline-block; margin: 8px 8px 8px 0; padding: 8px 1
                 "write_mode": write_mode,
                 "network_mode": network_mode,
                 "approval_required": bool(body.get("approval_required")),
+                "async_run": bool(body.get("async_run")),
+                "inherit_env": bool(body.get("inherit_env")),
             }
             default_tier = body.get("tier") or "dev_agent"
             capabilities = {"process": True, "stdout": True, "stderr": True}
@@ -1424,6 +1500,103 @@ button, a.button {{ display: inline-block; margin: 8px 8px 8px 0; padding: 8px 1
                 },
             }
         raise ApiError(400, f"unsupported integration kind: {integration['kind']}")
+
+    def doctor_integration(self, integration_id: str, body: dict | None = None) -> dict:
+        body = body or {}
+        integration = self.get_integration(integration_id)
+        spec = integration.get("process_spec") or {}
+        executable = spec.get("executable")
+        executable_path = None
+        executable_found = False
+        diagnosis = "integration does not use a local executable"
+        if executable:
+            candidate = Path(executable)
+            if candidate.exists():
+                executable_path = str(candidate.resolve())
+                executable_found = True
+            else:
+                resolved = shutil.which(executable)
+                executable_path = resolved
+                executable_found = bool(resolved)
+            diagnosis = "ready" if executable_found else f"missing executable: {executable}"
+        result = {
+            "ok": executable_found if integration["kind"] != "openai_compatible" else True,
+            "integration_id": integration_id,
+            "kind": integration["kind"],
+            "diagnosis": diagnosis,
+            "executable": executable,
+            "executable_path": executable_path,
+            "executable_found": executable_found,
+            "setup_command": spec.get("setup_command"),
+            "health_command": spec.get("health_command") or ([executable, "--version"] if executable else None),
+            "prompt_delivery_mode": spec.get("prompt_delivery_mode") or spec.get("prompt_mode"),
+            "artifact_expectations": spec.get("artifact_expectations") or ["stdout.log", "stderr.log", "final.md", "events.jsonl"],
+            "default_approval_required": bool(spec.get("default_approval_required") or spec.get("approval_required")),
+            "process_spec": {
+                **spec,
+                "secret_env_refs": {key: "env:<redacted>" for key in (spec.get("secret_env_refs") or {})},
+                "secret_file_refs": {key: "<redacted>" for key in (spec.get("secret_file_refs") or {})},
+            },
+        }
+        if body.get("run_smoke"):
+            if integration["kind"] == "openai_compatible":
+                result["smoke"] = self.test_integration(integration_id)
+            elif not executable_found:
+                result["smoke"] = {"ok": False, "error": diagnosis}
+            else:
+                result["smoke"] = self._run_integration_doctor_smoke(integration, body)
+                result["ok"] = bool(result["smoke"].get("ok"))
+        return result
+
+    def _run_integration_doctor_smoke(self, integration: dict, body: dict) -> dict:
+        task = body.get("task") or "Alexandria integration doctor smoke: reply with exactly 'doctor smoke ok'."
+        handoff = self.create_handoff(
+            {
+                "workspace_id": body.get("workspace_id") or self.state.get("default_workspace_id") or "workspace_default",
+                "target": integration["id"],
+                "task": task,
+            }
+        )
+        smoke_spec = {
+            **(integration.get("process_spec") or {}),
+            "approval_required": False,
+            "async_run": False,
+            "timeout_sec": int(body.get("timeout_sec") or min(int((integration.get("process_spec") or {}).get("timeout_sec") or 60), 60)),
+        }
+        smoke_integration = {**integration, "process_spec": smoke_spec}
+        briefing = self.get_briefing(handoff["briefing_id"]) if handoff.get("briefing_id") else None
+        with self.lock:
+            self.conn.execute("UPDATE handoffs SET status = 'scheduled', scheduled_at = ? WHERE id = ?", (utc_now(), handoff["id"]))
+            self.emit_event("handoff.scheduled", {"handoff_id": handoff["id"], "doctor": True}, handoff_id=handoff["id"], workspace_id=handoff["workspace_id"])
+            self.conn.commit()
+        run = schedule_local_run(
+            self.conn,
+            self.paths,
+            handoff,
+            smoke_integration,
+            briefing,
+            registry=self.process_registry,
+            emit_event=self.emit_event,
+            db_lock=self.lock,
+            wait=True,
+        )
+        final = ""
+        final_artifact = self.conn.execute(
+            "SELECT * FROM artifacts WHERE run_id = ? AND kind = 'final' ORDER BY created_at DESC LIMIT 1",
+            (run["id"],),
+        ).fetchone()
+        if final_artifact:
+            artifact_path = Path(final_artifact["path"])
+            if artifact_path.exists():
+                final = artifact_path.read_text(encoding="utf-8", errors="replace")
+        return {
+            "ok": run["status"] == "completed",
+            "handoff_id": handoff["id"],
+            "run_id": run["id"],
+            "status": run["status"],
+            "failure_reason": run.get("failure_reason"),
+            "final": final.strip(),
+        }
 
     def _integration_for_role(self, role: str) -> dict | None:
         return row_to_dict(
@@ -1694,6 +1867,13 @@ def route_request(app: HarnessApp, method: str, path: str, query: dict, body: di
     if method == "POST" and path.startswith("/api/integrations/") and path.endswith("/test"):
         integration_id = path.split("/")[3]
         return app.test_integration(integration_id)
+    if method == "GET" and path.startswith("/api/integrations/") and path.endswith("/doctor"):
+        integration_id = path.split("/")[3]
+        run_smoke = str((query.get("run_smoke") or ["0"])[0]).lower() in {"1", "true", "yes"}
+        return app.doctor_integration(integration_id, {"run_smoke": run_smoke})
+    if method == "POST" and path.startswith("/api/integrations/") and path.endswith("/doctor"):
+        integration_id = path.split("/")[3]
+        return app.doctor_integration(integration_id, body)
     if method == "GET" and path.startswith("/api/integrations/"):
         return app.get_integration(path.rsplit("/", 1)[-1])
     if method == "POST" and path == "/api/shutdown":
@@ -1706,17 +1886,47 @@ def route_request(app: HarnessApp, method: str, path: str, query: dict, body: di
 def send_sse(app: HarnessApp, handler, query: dict) -> None:
     last_event_id = handler.headers.get("Last-Event-ID")
     after = int((query.get("after") or [last_event_id or "0"])[0])
-    rows = app.conn.execute("SELECT * FROM events WHERE seq > ? ORDER BY seq", (after,)).fetchall()
-    payload = "".join(
-        f"id: {row['seq']}\nevent: {row['event_type']}\ndata: {json.dumps(row_to_dict(row), ensure_ascii=False)}\n\n"
-        for row in rows
-    ).encode("utf-8")
+    once = str((query.get("once") or ["0"])[0]).lower() in {"1", "true", "yes"}
+    heartbeat_sec = float((query.get("heartbeat") or ["10"])[0])
+    handler.close_connection = True
     handler.send_response(200)
     handler.send_header("Content-Type", "text/event-stream; charset=utf-8")
     handler.send_header("Cache-Control", "no-cache")
-    handler.send_header("Content-Length", str(len(payload)))
+    handler.send_header("Connection", "close")
     handler.end_headers()
-    handler.wfile.write(payload)
+    last_seq = after
+    last_heartbeat = time.time()
+    while True:
+        with app.lock:
+            rows = app.conn.execute("SELECT * FROM events WHERE seq > ? ORDER BY seq", (last_seq,)).fetchall()
+        if rows:
+            for row in rows:
+                item = row_to_dict(row)
+                payload = (
+                    f"id: {row['seq']}\n"
+                    f"event: {row['event_type']}\n"
+                    f"data: {json.dumps(item, ensure_ascii=False)}\n\n"
+                ).encode("utf-8")
+                try:
+                    handler.wfile.write(payload)
+                    handler.wfile.flush()
+                except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+                    return
+                last_seq = row["seq"]
+            if once:
+                return
+            continue
+        if once:
+            return
+        now = time.time()
+        if now - last_heartbeat >= heartbeat_sec:
+            try:
+                handler.wfile.write(b": heartbeat\n\n")
+                handler.wfile.flush()
+            except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+                return
+            last_heartbeat = now
+        app.event_bus.wait(timeout=min(max(heartbeat_sec, 0.1), 15.0))
 
 
 def serve(host: str, port: int, paths=None) -> None:

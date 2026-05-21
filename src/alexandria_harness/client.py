@@ -1,7 +1,12 @@
 from __future__ import annotations
 
+import json
+import urllib.error
+import urllib.parse
+import urllib.request
+
 from .config import daemon_url
-from .http import request_json, request_text
+from .http import HttpError, request_json, request_text
 
 
 class HarnessClient:
@@ -62,6 +67,51 @@ class HarnessClient:
     def run_events(self, run_id: str) -> dict:
         return request_json("GET", f"{self.base_url}/api/runs/{run_id}/events", timeout=10)
 
+    def stream_events(self, after: int | None = None, last_event_id: int | None = None, timeout: float | None = None):
+        params = {}
+        if after is not None:
+            params["after"] = after
+        suffix = f"?{urllib.parse.urlencode(params)}" if params else ""
+        headers = {"Accept": "text/event-stream"}
+        if last_event_id is not None:
+            headers["Last-Event-ID"] = str(last_event_id)
+        req = urllib.request.Request(f"{self.base_url}/api/events/stream{suffix}", headers=headers, method="GET")
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as response:
+                event_type = None
+                data_lines: list[str] = []
+                event_id = None
+                for raw in response:
+                    line = raw.decode("utf-8", errors="replace").rstrip("\r\n")
+                    if not line:
+                        if data_lines:
+                            raw_data = "\n".join(data_lines)
+                            payload = json.loads(raw_data)
+                            if event_type:
+                                payload.setdefault("event_type", event_type)
+                            if event_id:
+                                payload.setdefault("seq", int(event_id))
+                            yield payload
+                        event_type = None
+                        event_id = None
+                        data_lines = []
+                        continue
+                    if line.startswith(":"):
+                        continue
+                    field, _, value = line.partition(":")
+                    value = value.lstrip()
+                    if field == "event":
+                        event_type = value
+                    elif field == "id":
+                        event_id = value
+                    elif field == "data":
+                        data_lines.append(value)
+        except urllib.error.HTTPError as exc:
+            raw = exc.read().decode("utf-8", errors="replace")
+            raise HttpError(exc.code, f"HTTP {exc.code} from {self.base_url}/api/events/stream", raw) from exc
+        except urllib.error.URLError as exc:
+            raise HttpError(0, f"Cannot reach {self.base_url}/api/events/stream: {exc.reason}") from exc
+
     def stop_run(self, run_id: str) -> dict:
         return request_json("POST", f"{self.base_url}/api/runs/{run_id}/stop", {}, timeout=10)
 
@@ -97,6 +147,9 @@ class HarnessClient:
 
     def test_integration(self, integration_id: str) -> dict:
         return request_json("POST", f"{self.base_url}/api/integrations/{integration_id}/test", {}, timeout=30)
+
+    def doctor_integration(self, integration_id: str, **body) -> dict:
+        return request_json("POST", f"{self.base_url}/api/integrations/{integration_id}/doctor", body, timeout=120)
 
     def update_integration_auth(self, integration_id: str, **body) -> dict:
         return request_json("POST", f"{self.base_url}/api/integrations/{integration_id}/auth", body, timeout=10)

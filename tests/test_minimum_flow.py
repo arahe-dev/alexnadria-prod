@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -14,6 +15,7 @@ from pathlib import Path
 from alexandria_harness.client import HarnessClient
 from alexandria_harness.config import HarnessPaths
 from alexandria_harness.http import HttpError
+from alexandria_harness.runner import process_alive
 from alexandria_harness.server import HarnessApp, make_handler
 from alexandria_harness.util import compact_json, utc_now
 
@@ -412,6 +414,167 @@ class HarnessServerCase(unittest.TestCase):
         self.assertIn("event: approval.requested", stream)
         self.assertIn("event: approval.approved", stream)
 
+    def test_child_env_is_isolated_with_allowlist_and_secret_refs(self) -> None:
+        os.environ["ALEXANDRIA_RANDOM_SHOULD_NOT_LEAK"] = "leaked"
+        os.environ["ALEXANDRIA_ALLOWED_CHILD"] = "allowed"
+        os.environ["ALEXANDRIA_SECRET_SOURCE"] = "secret-value"
+        script = (
+            "import json, os; "
+            "print(json.dumps({"
+            "'random': os.environ.get('ALEXANDRIA_RANDOM_SHOULD_NOT_LEAK'), "
+            "'allowed': os.environ.get('ALEXANDRIA_ALLOWED_CHILD'), "
+            "'secret': os.environ.get('CHILD_SECRET'), "
+            "'task': os.environ.get('ALEXANDRIA_TASK')"
+            "}, sort_keys=True))"
+        )
+        self.client.create_integration(
+            kind="local_command",
+            id="env_probe",
+            role="specialist",
+            executable=sys.executable,
+            args=["-c", script],
+            cwd=str(self.root),
+            env_allowlist=["ALEXANDRIA_ALLOWED_CHILD"],
+            secret_env_refs={"CHILD_SECRET": "env:ALEXANDRIA_SECRET_SOURCE"},
+            timeout_sec=10,
+        )
+        handoff = self.client.create_handoff(target="env_probe", task="env isolation task")
+        run = self.client.schedule(handoff["id"])
+        self.assertEqual(run["status"], "completed")
+        events = self.client.get_run(run["id"])["events"]
+        stdout = "\n".join(event["payload"]["line"] for event in events if event["event_type"] == "agent.stdout")
+        seen = json.loads(stdout)
+        self.assertIsNone(seen["random"])
+        self.assertEqual(seen["allowed"], "allowed")
+        self.assertEqual(seen["secret"], "secret-value")
+        self.assertEqual(seen["task"], "env isolation task")
+
+    def test_async_run_live_sse_stop_and_timeout(self) -> None:
+        live_script = (
+            "import time; "
+            "[(print(f'tick {i}', flush=True), time.sleep(0.2)) for i in range(50)]"
+        )
+        self.client.create_integration(
+            kind="local_command",
+            id="async_sleep",
+            role="specialist",
+            executable=sys.executable,
+            args=["-c", live_script],
+            cwd=str(self.root),
+            async_run=True,
+            timeout_sec=20,
+        )
+        handoff = self.client.create_handoff(target="async_sleep", task="live stop")
+        last_seq = self.app.conn.execute("SELECT COALESCE(MAX(seq), 0) AS seq FROM events").fetchone()["seq"]
+        live_events: list[dict] = []
+        live_ready = threading.Event()
+
+        def read_live() -> None:
+            for event in self.client.stream_events(after=last_seq, timeout=10):
+                live_events.append(event)
+                if event.get("event_type") == "agent.stdout":
+                    live_ready.set()
+                    return
+
+        reader = threading.Thread(target=read_live, daemon=True)
+        reader.start()
+        started_at = time.monotonic()
+        run = self.client.schedule(handoff["id"])
+        elapsed = time.monotonic() - started_at
+        self.assertLess(elapsed, 1.0)
+        self.assertEqual(run["status"], "running")
+        self.assertTrue(live_ready.wait(timeout=5), live_events)
+        self.assertTrue(any(event.get("event_type") == "agent.stdout" for event in live_events))
+        stopped = self.client.stop_run(run["id"])
+        self.assertEqual(stopped["run"]["status"], "stopped")
+        self.assertFalse(process_alive(stopped["run"]["pid"]))
+
+        timeout_script = "import time; print('before sleep', flush=True); time.sleep(5)"
+        self.client.create_integration(
+            kind="local_command",
+            id="async_timeout",
+            role="specialist",
+            executable=sys.executable,
+            args=["-c", timeout_script],
+            cwd=str(self.root),
+            async_run=True,
+            timeout_sec=1,
+        )
+        timeout_handoff = self.client.create_handoff(target="async_timeout", task="timeout")
+        timeout_run = self.client.schedule(timeout_handoff["id"])
+        self.assertEqual(timeout_run["status"], "running")
+        final = self._wait_for_run_status(timeout_run["id"], {"failed"})
+        self.assertEqual(final["run"]["failure_reason"], "timeout")
+        stderr = "\n".join(event["payload"]["line"] for event in final["events"] if event["event_type"] == "agent.stderr")
+        self.assertIn("process timed out", stderr)
+
+        self.client.create_integration(
+            kind="local_command",
+            id="watch_local",
+            role="specialist",
+            executable=sys.executable,
+            args=["-c", "print('watch ok', flush=True)"],
+            cwd=str(self.root),
+            async_run=True,
+            timeout_sec=10,
+        )
+        watch_handoff = self.client.create_handoff(target="watch_local", task="watch")
+        watch_run = self.client.schedule(watch_handoff["id"])
+        self._wait_for_run_status(watch_run["id"], {"completed"})
+        cli = subprocess.run(
+            [sys.executable, "-m", "alexandria_harness", "run", "watch", watch_run["id"]],
+            cwd=self.root,
+            env=self._cli_env(),
+            text=True,
+            capture_output=True,
+            timeout=20,
+        )
+        self.assertEqual(cli.returncode, 0, cli.stderr)
+        self.assertIn("watch ok", cli.stdout)
+        self.assertIn(f"run {watch_run['id']} completed", cli.stdout)
+
+    def test_integration_doctor_reports_missing_executable_and_smoke_records_run(self) -> None:
+        self.client.create_integration(
+            kind="codex_go",
+            id="missing_codex_go",
+            role="specialist",
+            executable="definitely-not-installed-alexandria-tool",
+            args=["--version"],
+            cwd=str(self.root),
+            approval_required=True,
+        )
+        missing = self.client.doctor_integration("missing_codex_go")
+        self.assertFalse(missing["ok"])
+        self.assertIn("missing executable", missing["diagnosis"])
+        self.assertEqual(missing["prompt_delivery_mode"], "stdin")
+
+        self.client.create_integration(
+            kind="local_command",
+            id="doctor_local",
+            role="specialist",
+            executable=sys.executable,
+            args=["-c", "import sys; prompt=sys.argv[-1]; print('doctor saw ' + prompt.splitlines()[0])"],
+            cwd=str(self.root),
+            prompt_mode="append_arg",
+        )
+        smoke = self.client.doctor_integration("doctor_local", run_smoke=True)
+        self.assertTrue(smoke["ok"], smoke)
+        self.assertEqual(smoke["smoke"]["status"], "completed")
+        run = self.client.get_run(smoke["smoke"]["run_id"])
+        stdout = "\n".join(event["payload"]["line"] for event in run["events"] if event["event_type"] == "agent.stdout")
+        self.assertIn("doctor saw # HANDOFF", stdout)
+        cli = subprocess.run(
+            [sys.executable, "-m", "alexandria_harness", "integration", "doctor", "doctor_local"],
+            cwd=self.root,
+            env=self._cli_env(),
+            text=True,
+            capture_output=True,
+            timeout=20,
+        )
+        self.assertEqual(cli.returncode, 0, cli.stderr)
+        self.assertIn("doctor_local: ok", cli.stdout)
+        self.assertIn("prompt: append_arg", cli.stdout)
+
     def test_daemon_start_recovers_interrupted_running_runs(self) -> None:
         now = utc_now()
         self.app.conn.execute(
@@ -448,11 +611,21 @@ class HarnessServerCase(unittest.TestCase):
         return env
 
     def _read_stream(self, last_event_id: int | None = None) -> str:
-        request = urllib.request.Request(f"{self.base_url}/api/events/stream")
+        request = urllib.request.Request(f"{self.base_url}/api/events/stream?once=1")
         if last_event_id is not None:
             request.add_header("Last-Event-ID", str(last_event_id))
         with urllib.request.urlopen(request, timeout=5) as response:
             return response.read().decode("utf-8")
+
+    def _wait_for_run_status(self, run_id: str, statuses: set[str], timeout: float = 8.0) -> dict:
+        deadline = time.monotonic() + timeout
+        last = None
+        while time.monotonic() < deadline:
+            last = self.client.get_run(run_id)
+            if last["run"]["status"] in statuses:
+                return last
+            time.sleep(0.1)
+        self.fail(f"run {run_id} did not reach {statuses}; last={last}")
 
 
 class FakeOpenAIHandler(BaseHTTPRequestHandler):

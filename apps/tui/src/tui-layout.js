@@ -1,13 +1,13 @@
-// tui-layout.js — Alexandria TUI (v2): streaming, bottom-up, timers, tool blocks, no emojis
+// tui-layout.js — Alexandria TUI (v3): fixed prompts, suggestion strip, spinner, verified keys
 
 import {
-  Container, Text, Markdown, Input, Spacer, Loader,
+  Container, Text, Markdown, Input, Spacer,
   matchesKey, truncateToWidth, visibleWidth,
 } from "@earendil-works/pi-tui";
 import chalk from "chalk";
 import * as daemon from "./daemon-client.js";
 
-// ── Spinner frames (same braille set pi uses) ──
+// ── Braille spinner frames ──
 const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
 // ── Markdown theme ──
@@ -28,28 +28,25 @@ const MD_THEME = {
   underline: (t) => chalk.underline(t),
 };
 
-// ── Helpers ──
 function formatMs(ms) { return ms < 1000 ? `${ms}ms` : `${(ms/1000).toFixed(1)}s`; }
 
-let nowCounter = 0;
-function msgId() { return `m${Date.now()}_${++nowCounter}`; }
+let _id = 0;
+function mid() { return `m${Date.now()}_${++_id}`; }
 
 // ── Message store ──
-class MessageStore {
+class Store {
   constructor() { this.items = []; }
-  add(msg) { this.items.push(msg); }
-  lastUser() { for (let i = this.items.length - 1; i >= 0; i--) if (this.items[i].role === "user") return this.items[i]; return null; }
-  lastAssistant() { for (let i = this.items.length - 1; i >= 0; i--) if (this.items[i].role === "assistant") return this.items[i]; return null; }
-  lastN(n) { return this.items.slice(-n); }
+  add(m) { this.items.push(m); }
+  last(n) { return this.items.slice(-n); }
   clear() { this.items = []; }
-};
+}
 
 // ── Main TUI ──
 export class AlexandriaTUI extends Container {
   constructor(tui) {
     super();
     this.tui = tui;
-    this.store = new MessageStore();
+    this.store = new Store();
     this.mode = "chat";
     this.workspaceId = "workspace_default";
     this.agentRole = "micro";
@@ -59,26 +56,36 @@ export class AlexandriaTUI extends Container {
     this.streamAbort = null;
     this.sseSubscription = null;
     this._exiting = false;
-    this.composerHistory = [];
-    this.composerHistoryIdx = -1;
+    this.history = [];
+    this.historyIdx = -1;
+    this._draft = "";
+    this._spinnerFrame = 0;
+    this._spinnerActive = false;
 
-    // Sub-components
-    this._spinnerLine = new Text("", 0, 0);
+    // Build sub-components
     this._statusLine = new Text("", 0, 0);
-    this._divider = new Text(chalk.dim("─".repeat(80)), 0, 0);
+    this._divider = new Text("", 0, 0);
+    this._messages = new Container();
+
+    // Suggestion strip (shows command/mention completions above composer)
+    this._suggestionLine = new Text("", 0, 0);
+
+    // Spinner area (between messages and suggestions)
+    this._spinnerText = new Text("", 0, 0);
+
+    // Composer
     this._composer = new AlexandriaComposer();
-    this._composer.onSubmit = (v) => this._handleSubmit(v);
-    this._composer.onHistoryUp = () => this._historyUp();
-    this._composer.onHistoryDown = () => this._historyDown();
-    this._composer.onTabComplete = (p) => this._tabComplete(p);
+    this._composer.onSubmit = (v) => this._submit(v);
+    this._composer.onHistoryUp = () => this._histUp();
+    this._composer.onHistoryDown = () => this._histDown();
+    this._composer.onValueChanged = (v) => this._onValueChanged(v);
 
-    // Message blocks container
-    this._messageBlocks = new Container();
-
-    this.addChild(this._spinnerLine);
+    // Layout order: status, divider, messages, spinner, suggestion, spacer, composer
     this.addChild(this._statusLine);
     this.addChild(this._divider);
-    this.addChild(this._messageBlocks);
+    this.addChild(this._messages);
+    this.addChild(this._spinnerText);
+    this.addChild(this._suggestionLine);
     this.addChild(new Spacer());
     this.addChild(this._composer);
 
@@ -94,477 +101,368 @@ export class AlexandriaTUI extends Container {
       if (cid) {
         daemon.setChatId(cid);
         await this._loadChat(cid);
-        this._addSystem("Resumed " + cid);
+        this._addSys("Resumed " + cid);
       } else {
         const chat = await daemon.createChat("Alexandria chat");
         daemon.setChatId(chat.chat.id);
-        this._updateChatState(chat);
-        this._addSystem("New chat: " + chat.chat.id);
+        this._fromChat(chat);
+        this._addSys("New: " + chat.chat.id);
       }
       this._startSSE();
       this._refreshApprovals();
-    } catch (err) {
-      this._addSystem(chalk.red("Boot error: " + err.message));
-    }
+    } catch (e) { this._addSys(chalk.red("Boot: " + e.message)); }
   }
 
-  async _loadChat(id) {
-    try { this._updateChatState(await daemon.getChat(id)); } catch {}
-  }
+  async _loadChat(id) { try { this._fromChat(await daemon.getChat(id)); } catch {} }
 
-  _updateChatState(chat) {
-    if (!chat) return;
+  _fromChat(c) {
+    if (!c) return;
     this.store.clear();
-    for (const msg of (chat.messages || [])) {
-      this.store.add({
-        id: msg.id, role: msg.role, actor: msg.actor, content: msg.content,
-        elapsedMs: msg.metadata?.elapsed_ms || null,
-        toolCalls: [],  // historical tool calls not reconstructed — only live ones shown
-        createdAt: msg.created_at,
-      });
+    for (const m of (c.messages || [])) {
+      this.store.add({ id: m.id, role: m.role, actor: m.actor, content: m.content, elapsedMs: m.metadata?.elapsed_ms || null, toolCalls: [], ts: m.created_at });
     }
-    const runs = chat.runs || [];
+    const runs = c.runs || [];
     this.activeRunId = runs.find(r => r.status === "running")?.id || null;
-    if (chat.chat?.default_integration_role) this.agentRole = chat.chat.default_integration_role;
-    if (chat.chat?.session_mode) this.mode = chat.chat.session_mode;
-    this._rebuildBlocks();
-    this._updateStatusBar();
+    if (c.chat?.default_integration_role) this.agentRole = c.chat.default_integration_role;
+    if (c.chat?.session_mode) this.mode = c.chat.session_mode;
+    this._rebuild();
+    this._bar();
   }
 
-  // ── Status bar (compact, no internal IDs) ──
-  _updateStatusBar() {
+  // ── Status bar ──
+  _bar() {
     const left = `[${this.mode}]  @${this.agentRole}  ws:${this.workspaceId}`;
-    const parts = [];
-    if (this.activeRunId) parts.push(`run active`);
-    if (this.pendingApprovalCount > 0) parts.push(`${this.pendingApprovalCount} pending`);
-    const right = parts.length > 0 ? parts.join("  ") : "core ok";
-    const termWidth = this.tui.terminal.columns || 100;
-    const leftW = visibleWidth(left);
-    const rightW = visibleWidth(right);
-    const pad = Math.max(1, termWidth - leftW - rightW - 2);
+    const chips = [];
+    if (this.activeRunId) chips.push("run active");
+    if (this.pendingApprovalCount > 0) chips.push(`${this.pendingApprovalCount} pending`);
+    const right = chips.length > 0 ? chips.join("  ") : "core ok";
+    const w = this.tui.terminal.columns || 100;
+    const lw = visibleWidth(left), rw = visibleWidth(right);
+    const pad = Math.max(1, w - lw - rw - 2);
     this._statusLine.setText(chalk.dim(left + " ".repeat(pad) + right));
   }
 
-  // ── Message rendering ──
-  _rebuildBlocks() {
-    this._messageBlocks.children = [];
-    const show = this.store.lastN(50);
+  // ── Messages ──
+  _rebuild() {
+    this._messages.children = [];
+    const show = this.store.last(50);
     let lastTime = 0;
     for (let i = 0; i < show.length; i++) {
-      const msg = show[i];
-      const msgTime = new Date(msg.createdAt || 0).getTime();
-      if (i > 0 && msgTime - lastTime > 300000) { // 5 min gap
-        this._messageBlocks.addChild(new Text(chalk.dim(`-- ${Math.round((Date.now() - msgTime)/60000)}m ago --`), 1, 0));
+      const m = show[i];
+      const mt = new Date(m.ts || 0).getTime();
+      if (i > 0 && mt - lastTime > 300000) {
+        this._messages.addChild(new Text(chalk.dim(`-- ${Math.round((Date.now() - mt)/60000)}m ago --`), 1, 0));
       }
-      lastTime = msgTime;
-      this._messageBlocks.addChild(this._renderMessage(msg));
+      lastTime = mt;
+      this._messages.addChild(this._renderMsg(m));
     }
     this.tui.requestRender(true);
   }
 
-  _renderMessage(msg) {
-    if (msg.role === "system") {
-      return new Text(chalk.dim("  " + msg.content), 1, 0);
-    }
-    if (msg.role === "user") {
+  _renderMsg(m) {
+    if (m.role === "system") return new Text(chalk.dim("  " + m.content), 1, 0);
+    if (m.role === "user") {
       const c = new Container();
       c.addChild(new Text(chalk.green.bold("you"), 1, 0));
-      c.addChild(new Markdown(msg.content, 3, 0, MD_THEME));
+      c.addChild(new Markdown(m.content, 3, 0, MD_THEME));
       return c;
     }
-    // assistant
-    const actor = msg.actor || "@micro";
+    const actor = m.actor || "@micro";
     const colorFn = actor === "@micro" ? chalk.yellow : actor === "@reviewer" ? chalk.magenta : chalk.cyan;
     const c = new Container();
-
-    // Header line: actor + timer
-    let header = colorFn.bold(actor);
-    if (msg.elapsedMs != null) {
-      header += "  " + chalk.dim(formatMs(msg.elapsedMs));
-    }
-    c.addChild(new Text(header, 1, 0));
-
-    // Tool call blocks
-    if (msg.toolCalls && msg.toolCalls.length > 0) {
-      for (const tc of msg.toolCalls) {
-        const resultSummary = tc._resultSummary || "";
-        const line = `  [${tc.name}${resultSummary ? " -> " + resultSummary : ""}]`;
-        c.addChild(new Text(chalk.dim(line), 2, 0));
+    let hdr = colorFn.bold(actor);
+    if (m.elapsedMs != null) hdr += "  " + chalk.dim(formatMs(m.elapsedMs));
+    c.addChild(new Text(hdr, 1, 0));
+    if (m.toolCalls && m.toolCalls.length > 0) {
+      for (const tc of m.toolCalls) {
+        c.addChild(new Text(chalk.dim(`  [${tc.name}${tc._summary ? " " + tc._summary : ""}]`), 2, 0));
       }
     }
-
-    // Content
-    if (msg.content) {
-      c.addChild(new Markdown(msg.content, 2, 0, MD_THEME));
-    }
+    if (m.content) c.addChild(new Markdown(m.content, 2, 0, MD_THEME));
     return c;
   }
 
-  _addSystem(content) {
-    this.store.add({ id: msgId(), role: "system", actor: "system", content, elapsedMs: null, toolCalls: null, createdAt: new Date().toISOString() });
-    this._messageBlocks.addChild(this._renderMessage(this.store.items.at(-1)));
-    this.tui.requestRender(true);
-  }
-
-  _addAssistant(actor, content, elapsedMs = null, toolCalls = null) {
-    this.store.add({ id: msgId(), role: "assistant", actor, content, elapsedMs, toolCalls: toolCalls ? [...toolCalls] : null, createdAt: new Date().toISOString() });
-    this._messageBlocks.addChild(this._renderMessage(this.store.items.at(-1)));
-    this.tui.requestRender(true);
-  }
-
-  _addUser(content) {
-    this.store.add({ id: msgId(), role: "user", actor: "user", content, elapsedMs: null, toolCalls: null, createdAt: new Date().toISOString() });
-    this._messageBlocks.addChild(this._renderMessage(this.store.items.at(-1)));
+  _addSys(txt) {
+    this.store.add({ id: mid(), role: "system", actor: "system", content: txt, elapsedMs: null, toolCalls: null, ts: new Date().toISOString() });
+    this._messages.addChild(this._renderMsg(this.store.items.at(-1)));
     this.tui.requestRender(true);
   }
 
   // ── Spinner ──
-  _showSpinner() {
-    let frame = 0;
-    this._spinnerInterval = setInterval(() => {
-      this._spinnerLine.setText(chalk.cyan(SPINNER[frame % SPINNER.length] + " thinking..."));
+  _spin(show) {
+    this._spinnerActive = show;
+    if (show) {
+      this._spinnerText.setText(chalk.cyan(SPINNER[0] + " thinking..."));
       this.tui.requestRender();
-      frame++;
-    }, 100);
+      this._spinnerTimer = setInterval(() => {
+        if (!this._spinnerActive) return;
+        this._spinnerFrame = (this._spinnerFrame + 1) % SPINNER.length;
+        this._spinnerText.setText(chalk.cyan(SPINNER[this._spinnerFrame] + " thinking..."));
+        this.tui.requestRender();
+      }, 100);
+    } else {
+      if (this._spinnerTimer) { clearInterval(this._spinnerTimer); this._spinnerTimer = null; }
+      this._spinnerText.setText("");
+      this.tui.requestRender();
+    }
   }
 
-  _hideSpinner() {
-    if (this._spinnerInterval) { clearInterval(this._spinnerInterval); this._spinnerInterval = null; }
-    this._spinnerLine.setText("");
+  // ── Suggestion strip ──
+  _updateSuggestions(text) {
+    const completions = this._getCompletions(text);
+    if (completions.length > 0) {
+      const preview = completions.slice(0, 6).join("  ");
+      this._suggestionLine.setText(chalk.dim(preview));
+    } else {
+      this._suggestionLine.setText("");
+    }
     this.tui.requestRender();
   }
 
-  // ── Submit / streaming ──
-  async _handleSubmit(value) {
-    const trimmed = value.trim();
-    if (!trimmed) return;
-    const cid = daemon.getChatId();
-
-    // Slash commands — pass through to old path (no streaming needed for commands)
-    if (trimmed.startsWith("/")) {
-      await this._handleSlash(trimmed, cid);
-      return;
-    }
-
-    if (!cid) { this._addSystem("No active chat. Use /new to start."); return; }
-
-    // Add to composer history
-    this.composerHistory.push(trimmed);
-    this.composerHistoryIdx = this.composerHistory.length;
-
-    this._addUser(trimmed);
-    this._composer.setValue("");
-    this._showSpinner();
-    this.streaming = true;
-
-    const startTs = performance.now();
-    const toolCalls = [];
-    let fullText = "";
-
-    // Create a placeholder assistant message that we'll update
-    const placeholderId = msgId();
-    this.store.add({ id: placeholderId, role: "assistant", actor: this._resolveActor(trimmed), content: "", elapsedMs: null, toolCalls: [], createdAt: new Date().toISOString() });
-    const placeholderIdx = this.store.items.length - 1;
-    this._messageBlocks.addChild(new Text("", 0, 0)); // will be replaced on rebuild
-    this.tui.requestRender(true);
-
-    try {
-      const stream = await daemon.streamChatMessage(cid, trimmed, (event) => {
-        if (event.type === "chunk") {
-          this._hideSpinner();
-          fullText += event.text;
-          this.store.items[placeholderIdx].content = fullText;
-          // Update last child of messageBlocks
-          const children = this._messageBlocks.children;
-          if (children.length > 0) {
-            children[children.length - 1] = this._renderMessage(this.store.items[placeholderIdx]);
-          }
-          this.tui.requestRender();
-        } else if (event.type === "tool_call") {
-          this._hideSpinner();
-          const callStart = performance.now();
-          const tc = { name: event.name, arguments: event.arguments, _startTs: callStart };
-          toolCalls.push(tc);
-          this.store.items[placeholderIdx].toolCalls = [...toolCalls];
-          const children = this._messageBlocks.children;
-          if (children.length > 0) {
-            children[children.length - 1] = this._renderMessage(this.store.items[placeholderIdx]);
-          }
-          this.tui.requestRender();
-        } else if (event.type === "tool_result") {
-          // Find the matching tool call and add timing
-          const tc = toolCalls.find(t => t.name === event.name && t._startTs != null && !t._resultSummary);
-          if (tc) {
-            tc._resultSummary = `${formatMs(Math.round(performance.now() - tc._startTs))}`;
-            tc._startTs = null;
-          }
-          this.store.items[placeholderIdx].toolCalls = [...toolCalls];
-          const children = this._messageBlocks.children;
-          if (children.length > 0) {
-            children[children.length - 1] = this._renderMessage(this.store.items[placeholderIdx]);
-          }
-          this.tui.requestRender();
-        } else if (event.type === "done") {
-          if (!fullText) fullText = event.content || "";
-          this.store.items[placeholderIdx].content = fullText;
-          const elapsed = event.elapsed_ms || Math.round(performance.now() - startTs);
-          this.store.items[placeholderIdx].elapsedMs = elapsed;
-          this.store.items[placeholderIdx].toolCalls = [...toolCalls];
-
-          // Final render
-          const children = this._messageBlocks.children;
-          if (children.length > 0) {
-            children[children.length - 1] = this._renderMessage(this.store.items[placeholderIdx]);
-          }
-          this.tui.requestRender(true);
-        }
-      });
-      this.streamAbort = stream;
-    } catch (err) {
-      this._addSystem(chalk.red("Stream error: " + err.message));
-      this.store.items[placeholderIdx].content = fullText || "(error)";
-      this.store.items[placeholderIdx].elapsedMs = Math.round(performance.now() - startTs);
-    } finally {
-      this.streaming = false;
-      this.streamAbort = null;
-      this._hideSpinner();
-      this._rebuildBlocks();
-    }
-  }
-
-  _resolveActor(text) {
-    if (text.startsWith("@reviewer")) return "@reviewer";
-    if (text.startsWith("@specialist")) return "@specialist";
-    if (text.startsWith("@alexandria")) return "@alexandria";
-    return "@" + this.agentRole;
-  }
-
-  // ── Composer history ──
-  _historyUp() {
-    if (this.composerHistory.length === 0) return;
-    if (this.composerHistoryIdx === this.composerHistory.length) {
-      // Save current draft
-      this._composerDraft = this._composer.getValue();
-    }
-    if (this.composerHistoryIdx > 0) {
-      this.composerHistoryIdx--;
-      this._composer.setValue(this.composerHistory[this.composerHistoryIdx]);
-    }
-  }
-
-  _historyDown() {
-    if (this.composerHistoryIdx < this.composerHistory.length - 1) {
-      this.composerHistoryIdx++;
-      this._composer.setValue(this.composerHistory[this.composerHistoryIdx]);
-    } else if (this.composerHistoryIdx === this.composerHistory.length - 1) {
-      this.composerHistoryIdx = this.composerHistory.length;
-      this._composer.setValue(this._composerDraft || "");
-    }
-  }
-
-  // ── Tab complete ──
-  _tabComplete(prefix) {
-    const cmds = [
-      "/new", "/clear", "/status", "/brief ", "/handoff ", "/handoff chatgpt ",
-      "/schedule ", "/approve ", "/runs", "/proof ", "/agent @",
-      "/workspace ", "/mode ", "/context ", "/help", "/q",
-    ];
+  _getCompletions(prefix) {
     if (prefix.startsWith("/")) {
-      const result = cmds.filter(c => c.startsWith(prefix));
-      // Show completions inline
-      if (result.length > 1 && result.length <= 6) {
-        this._addSystem("  " + result.join("  "));
-      }
-      return result;
+      return ["/new", "/clear", "/status", "/brief", "/handoff", "/handoff chatgpt", "/schedule", "/approve", "/runs", "/proof", "/agent @", "/workspace", "/mode chat", "/mode brief", "/mode build", "/context", "/help", "/q"].filter(c => c.startsWith(prefix));
     }
     if (prefix.startsWith("@")) {
-      return ["@micro ", "@reviewer ", "@specialist ", "@alexandria "].filter(r => r.startsWith(prefix));
+      return ["@micro", "@reviewer", "@specialist", "@alexandria"].filter(r => r.startsWith(prefix));
     }
     return [];
   }
 
+  _onValueChanged(value) {
+    if (value.startsWith("/") || value.startsWith("@")) {
+      this._updateSuggestions(value);
+    } else {
+      this._suggestionLine.setText("");
+      this.tui.requestRender();
+    }
+  }
+
+  // ── History ──
+  _histUp() {
+    if (this.history.length === 0) return;
+    if (this.historyIdx === this.history.length) this._draft = this._composer.getValue();
+    if (this.historyIdx > 0) {
+      this.historyIdx--;
+      this._composer.setValue(this.history[this.historyIdx]);
+    }
+  }
+
+  _histDown() {
+    if (this.historyIdx < this.history.length - 1) {
+      this.historyIdx++;
+      this._composer.setValue(this.history[this.historyIdx]);
+    } else if (this.historyIdx === this.history.length - 1) {
+      this.historyIdx = this.history.length;
+      this._composer.setValue(this._draft || "");
+    }
+  }
+
+  // ── Submit ──
+  async _submit(value) {
+    const v = value.trim();
+    if (!v) return;
+    const cid = daemon.getChatId();
+
+    // Save to history
+    this.history.push(v);
+    this.historyIdx = this.history.length;
+    this._draft = "";
+    this._suggestionLine.setText("");
+
+    // Slash commands
+    if (v.startsWith("/")) { await this._slash(v, cid); return; }
+
+    if (!cid) { this._addSys("No active chat. Use /new."); return; }
+
+    this._composer.setValue("");
+    const actor = this._resolveActor(v);
+    this.store.add({ id: mid(), role: "user", actor: "user", content: v, elapsedMs: null, toolCalls: null, ts: new Date().toISOString() });
+    this._messages.addChild(this._renderMsg(this.store.items.at(-1)));
+    this.tui.requestRender(true);
+
+    // Placeholder for streaming
+    const phId = mid();
+    this.store.add({ id: phId, role: "assistant", actor, content: "", elapsedMs: null, toolCalls: [], ts: new Date().toISOString() });
+    const phIdx = this.store.items.length - 1;
+    this._messages.addChild(new Text("", 0, 0)); // dummy, replaced
+
+    this._spin(true);
+    this.streaming = true;
+    const startTs = performance.now();
+    const toolCalls = [];
+    let fullText = "";
+
+    try {
+      const stream = await daemon.streamChatMessage(cid, v, (evt) => {
+        if (evt.type === "chunk") {
+          this._spin(false);
+          fullText += evt.text;
+          this.store.items[phIdx].content = fullText;
+          this._replaceLastMsg(phIdx);
+        } else if (evt.type === "tool_call") {
+          this._spin(false);
+          const cs = performance.now();
+          toolCalls.push({ name: evt.name, _startTs: cs, _summary: null });
+          this.store.items[phIdx].toolCalls = [...toolCalls];
+          this._replaceLastMsg(phIdx);
+        } else if (evt.type === "tool_result") {
+          const tc = toolCalls.find(t => t.name === evt.name && t._startTs && !t._summary);
+          if (tc) {
+            tc._summary = formatMs(Math.round(performance.now() - tc._startTs));
+            tc._startTs = null;
+          }
+          this.store.items[phIdx].toolCalls = [...toolCalls];
+          this._replaceLastMsg(phIdx);
+        } else if (evt.type === "done") {
+          if (!fullText) fullText = evt.content || "";
+          this.store.items[phIdx].content = fullText;
+          this.store.items[phIdx].elapsedMs = evt.elapsed_ms || Math.round(performance.now() - startTs);
+          this.store.items[phIdx].toolCalls = [...toolCalls];
+          this._replaceLastMsg(phIdx);
+        }
+      });
+      this.streamAbort = stream;
+    } catch (e) {
+      this._addSys(chalk.red("Error: " + e.message));
+    } finally {
+      this.streaming = false;
+      this.streamAbort = null;
+      this._spin(false);
+    }
+  }
+
+  _replaceLastMsg(idx) {
+    const kids = this._messages.children;
+    if (kids.length > 0) kids[kids.length - 1] = this._renderMsg(this.store.items[idx]);
+    this.tui.requestRender();
+  }
+
+  _resolveActor(txt) {
+    if (txt.startsWith("@reviewer")) return "@reviewer";
+    if (txt.startsWith("@specialist")) return "@specialist";
+    if (txt.startsWith("@alexandria")) return "@alexandria";
+    return "@" + this.agentRole;
+  }
+
   // ── Slash commands ──
-  async _handleSlash(cmd, cid) {
+  async _slash(cmd, cid) {
     const parts = cmd.split(/\s+/);
     const name = parts[0].toLowerCase();
     const rest = parts.slice(1).join(" ").trim();
 
     const passOld = async () => {
-      if (!cid) { this._addSystem("No active chat."); return; }
-      this._addUser(cmd);
-      this._composer.setValue("");
-      this._showSpinner();
+      if (!cid) { this._addSys("No active chat."); return; }
+      this._addSys("Running " + cmd);
+      this._spin(true);
       try {
         const res = await daemon.postMessage(cid, cmd);
         const r = res.assistant_message;
-        // Get elapsed from metadata
-        const elapsed = r.metadata?.elapsed_ms || null;
-        this._addAssistant(r.actor, r.content, elapsed, []);
-      } catch (err) { this._addSystem(chalk.red(err.message)); }
-      finally { this._hideSpinner(); }
+        this.store.add({ id: mid(), role: "assistant", actor: r.actor, content: r.content, elapsedMs: r.metadata?.elapsed_ms || null, toolCalls: [], ts: new Date().toISOString() });
+        this._messages.addChild(this._renderMsg(this.store.items.at(-1)));
+        this.tui.requestRender(true);
+      } catch (e) { this._addSys(chalk.red(e.message)); }
+      finally { this._spin(false); }
     };
 
     switch (name) {
-      case "/q": case "/quit": case "/exit":
-        this._addSystem("Goodbye.");
-        this.onExit(); return;
-
+      case "/q": case "/quit": case "/exit": this._addSys("Goodbye."); this.onExit(); return;
       case "/new":
         try {
           const chat = await daemon.createChat("Alexandria chat");
           daemon.setChatId(chat.chat.id);
-          this.store.clear(); this._rebuildBlocks();
-          this._addSystem("New: " + chat.chat.id);
-          this._updateStatusBar();
-        } catch (err) { this._addSystem(chalk.red(err.message)); }
+          this.store.clear(); this._rebuild();
+          this._addSys("New: " + chat.chat.id); this._bar();
+        } catch (e) { this._addSys(chalk.red(e.message)); }
         return;
-
-      case "/clear":
-        this.store.clear(); this._rebuildBlocks();
-        this._addSystem("Cleared.");
-        return;
-
+      case "/clear": this.store.clear(); this._rebuild(); this._addSys("Cleared."); return;
       case "/status":
         try {
           const h = await daemon.health();
-          this._addSystem(`daemon: ${h.ok ? "ok" : "down"}  core: ${h.core_ok ? "ok" : "degraded"}  memories: ${h.core?.memory_count || "?"}  mode: ${this.mode}  agent: @${this.agentRole}`);
-        } catch (err) { this._addSystem(chalk.red(err.message)); }
+          this._addSys(`daemon: ${h.ok ? "ok" : "down"}  core: ${h.core_ok ? "ok" : "degraded"}  memories: ${h.core?.memory_count || "?"}  mode: ${this.mode}  agent: @${this.agentRole}`);
+        } catch (e) { this._addSys(chalk.red(e.message)); }
         return;
-
-      case "/brief": {
-        if (!rest) { this._addSystem("Usage: /brief <task>"); return; }
-        this._addSystem("Compiling briefing...");
-        this._showSpinner();
-        try {
-          const b = await daemon.compileBriefing(this.workspaceId, rest);
-          this._addSystem(`Briefing compiled.`);
-          this._updateStatusBar();
-        } catch (err) { this._addSystem(chalk.red(err.message)); }
-        finally { this._hideSpinner(); }
+      case "/brief":
+        if (!rest) { this._addSys("Usage: /brief <task>"); return; }
+        this._spin(true);
+        try { await daemon.compileBriefing(this.workspaceId, rest); this._addSys("Briefing compiled."); }
+        catch (e) { this._addSys(chalk.red(e.message)); }
+        finally { this._spin(false); }
         if (cid) { await daemon.postMessage(cid, `/brief ${rest}`); await this._loadChat(cid); }
         return;
-      }
-
-      case "/handoff":
-        if (parts[1] === "chatgpt") { await passOld(); return; }
-        if (!rest) { this._addSystem("Usage: /handoff [@specialist|local|<id>] <task>"); return; }
+      case "/handoff": if (parts[1] === "chatgpt") { await passOld(); return; }
+        if (!rest) { this._addSys("Usage: /handoff [@specialist|local|<id>] <task>"); return; }
         await passOld(); return;
-
-      case "/schedule": {
-        if (!rest) { this._addSystem("Usage: /schedule <handoff_id>"); return; }
-        this._showSpinner();
+      case "/schedule":
+        if (!rest) { this._addSys("Usage: /schedule <handoff_id>"); return; }
+        this._spin(true);
         try {
           const r = await daemon.scheduleHandoff(rest);
-          if (r.kind === "approval_required") {
-            this._addSystem(`Approval required: ${r.approval.id}. Use /approve ${r.approval.id}.`);
-            this._refreshApprovals();
-          } else {
-            this._addSystem(`Run ${r.id} ${r.status}.`);
-            this.activeRunId = r.id; this._updateStatusBar();
-          }
+          if (r.kind === "approval_required") { this._addSys(`Approval required: ${r.approval.id}. Use /approve ${r.approval.id}.`); this._refreshApprovals(); }
+          else { this._addSys(`Run ${r.id} ${r.status}.`); this.activeRunId = r.id; this._bar(); }
           if (cid) await this._loadChat(cid);
-        } catch (err) { this._addSystem(chalk.red(err.message)); }
-        finally { this._hideSpinner(); }
+        } catch (e) { this._addSys(chalk.red(e.message)); }
+        finally { this._spin(false); }
         return;
-      }
-
-      case "/approve": {
+      case "/approve":
         if (!rest) {
-          try {
-            const approvals = await daemon.getApprovals("pending");
-            const items = (approvals.approvals || []).map(a => a.id).join(", ");
-            this._addSystem(items || "No pending approvals.");
-          } catch {}
+          try { const a = await daemon.getApprovals("pending"); this._addSys((a.approvals || []).map(x => x.id).join(", ") || "No pending."); } catch {}
           return;
         }
-        this._showSpinner();
+        this._spin(true);
         try {
           const r = await daemon.approveApproval(rest);
-          if (r.run) { this._addSystem(`Approved ${rest}. Run ${r.run.id} ${r.run.status}.`); this.activeRunId = r.run.id; }
-          else { this._addSystem(`Approved ${rest}.`); }
-          this._refreshApprovals(); this._updateStatusBar();
+          if (r.run) { this._addSys(`Approved. Run ${r.run.id} ${r.run.status}.`); this.activeRunId = r.run.id; }
+          else { this._addSys(`Approved ${rest}.`); }
+          this._refreshApprovals(); this._bar();
           if (cid) await this._loadChat(cid);
-        } catch (err) { this._addSystem(chalk.red(err.message)); }
-        finally { this._hideSpinner(); }
+        } catch (e) { this._addSys(chalk.red(e.message)); }
+        finally { this._spin(false); }
         return;
-      }
-
-      case "/runs": if (cid) await passOld(); else this._addSystem("No active chat."); return;
-      case "/proof": {
-        const rid = rest || "";
-        if (!rid) { this._addSystem("No route proof id."); return; }
-        try {
-          const proof = await daemon.getProof(rid);
-          this._addSystem(`Proof: ${proof.decision || proof.route_proof?.decision || "unknown"}`);
-        } catch (err) { this._addSystem(chalk.red(err.message)); }
+      case "/runs": if (cid) await passOld(); else this._addSys("No active chat."); return;
+      case "/proof":
+        if (!rest) { this._addSys("No route id."); return; }
+        try { const p = await daemon.getProof(rest); this._addSys(`Proof: ${p.decision || p.route_proof?.decision || "unknown"}`); }
+        catch (e) { this._addSys(chalk.red(e.message)); }
         return;
-      }
-      case "/agent": {
+      case "/agent":
         const role = rest.replace("@", "").trim();
-        if (!["micro", "specialist", "reviewer"].includes(role)) {
-          this._addSystem("Usage: /agent @micro|@specialist|@reviewer"); return;
-        }
-        this.agentRole = role; this._updateStatusBar();
+        if (!["micro", "specialist", "reviewer"].includes(role)) { this._addSys("Usage: /agent @micro|@specialist|@reviewer"); return; }
+        this.agentRole = role; this._bar();
         if (cid) { await daemon.postMessage(cid, "/agent @" + role); await this._loadChat(cid); }
         return;
-      }
       case "/workspace":
-        if (!rest) { this._addSystem("Current: " + this.workspaceId); return; }
-        this.workspaceId = rest; this._updateStatusBar();
+        if (!rest) { this._addSys("Current: " + this.workspaceId); return; }
+        this.workspaceId = rest; this._bar();
         if (cid) { await daemon.postMessage(cid, "/workspace " + rest); await this._loadChat(cid); }
         return;
-      case "/mode": {
-        if (!rest) { this._addSystem("Current: " + this.mode); return; }
-        if (!["chat", "brief", "build"].includes(rest)) { this._addSystem("Mode must be: chat, brief, or build"); return; }
-        this.mode = rest; this._updateStatusBar(); this._addSystem("Mode: " + rest);
+      case "/mode":
+        if (!rest) { this._addSys("Current: " + this.mode); return; }
+        if (!["chat", "brief", "build"].includes(rest)) { this._addSys("Mode: chat, brief, or build"); return; }
+        this.mode = rest; this._bar(); this._addSys("Mode: " + rest);
         return;
-      }
       case "/context":
-        this._addSystem([
-          "Mode: " + this.mode + "  Agent: @" + this.agentRole,
-          "Workspace: " + this.workspaceId,
-          "Active run: " + (this.activeRunId || "none"),
-          "Pending: " + this.pendingApprovalCount,
-          "Messages: " + this.store.items.length,
-        ].join("\n"));
+        this._addSys(["Mode: " + this.mode + "  Agent: @" + this.agentRole, "Workspace: " + this.workspaceId, "Active run: " + (this.activeRunId || "none"), "Pending: " + this.pendingApprovalCount, "Messages: " + this.store.items.length].join("\n"));
         return;
       case "/help":
-        this._addSystem([
-          "/new /clear /status /brief /handoff /schedule /approve",
-          "/runs /proof /agent /workspace /mode /context /help /q",
-          "Mentions: @micro @reviewer @specialist @alexandria",
-          "Keys: Enter send  Tab complete  Up/Down history  Ctrl+C abort",
-        ].join("\n"));
+        this._addSys("Commands: /new /clear /status /brief /handoff /schedule /approve /runs /proof /agent /workspace /mode /context /help /q\nMentions: @micro @reviewer @specialist @alexandria\nKeys: Enter send  Tab complete  Up/Down history  Ctrl+C abort  Ctrl+L redraw");
         return;
-      default:
-        // Pass unknown slash commands to daemon via old POST (non-streaming)
-        await passOld();
+      default: await passOld();
     }
   }
 
-  // ── SSE events ──
+  // ── SSE ──
   _startSSE() {
     if (this.sseSubscription) this.sseSubscription.abort();
-    this.sseSubscription = daemon.streamEvents(0, (evt) => this._onSSE(evt), () => {
-      if (!this._exiting) setTimeout(() => this._startSSE(), 3000);
-    });
-  }
-
-  _onSSE(event) {
-    const t = event.event_type || "";
-    if (t.startsWith("run.")) {
-      this.activeRunId = t === "run.started" ? event.run_id : null;
-      this._updateStatusBar();
-    }
-    if (t.startsWith("approval.")) this._refreshApprovals();
+    this.sseSubscription = daemon.streamEvents(0, (evt) => {
+      const t = evt.event_type || "";
+      if (t.startsWith("run.")) { this.activeRunId = t === "run.started" ? evt.run_id : null; this._bar(); }
+      if (t.startsWith("approval.")) this._refreshApprovals();
+    }, () => { if (!this._exiting) setTimeout(() => this._startSSE(), 3000); });
   }
 
   async _refreshApprovals() {
-    try {
-      const r = await daemon.getApprovals("pending");
-      this.pendingApprovalCount = (r.approvals || []).length;
-      this._updateStatusBar();
-    } catch {}
+    try { const r = await daemon.getApprovals("pending"); this.pendingApprovalCount = (r.approvals || []).length; this._bar(); } catch {}
   }
 
   // ── Exit ──
@@ -572,68 +470,86 @@ export class AlexandriaTUI extends Container {
     this._exiting = true;
     if (this.sseSubscription) { this.sseSubscription.abort(); this.sseSubscription = null; }
     if (this.streamAbort) { try { this.streamAbort.abort(); } catch {} }
+    this._spin(false);
     this.tui.stop();
     setTimeout(() => process.exit(0), 200);
   }
 
   render(width) {
-    this._updateStatusBar();
+    this._bar();
     this._divider.setText(chalk.dim("─".repeat(Math.max(width, 1))));
     return super.render(width);
   }
 }
 
-// ── Composer with history, cursor movement, tab ──
+// ── Composer — fixed prompt, Tab/arrows, suggestion callback ──
 class AlexandriaComposer extends Input {
   constructor() {
     super();
     this.onHistoryUp = null;
     this.onHistoryDown = null;
-    this.onTabComplete = null;
+    this.onValueChanged = null;
   }
 
   handleInput(data) {
-    if (matchesKey(data, "tab")) {
-      if (this.onTabComplete) {
-        const completions = this.onTabComplete(this.getValue());
-        if (completions.length === 1) {
-          this.setValue(completions[0]);
-          return;
-        }
-      }
-      return;
+    // Tab: complete from current value
+    if (matchesKey(data, "tab") || data === "\t") {
+      if (this.onValueChanged) this.onValueChanged(this.getValue());
+      return; // Tab is consumed; suggestion strip shows options
     }
 
+    // Up: history
     if (matchesKey(data, "up")) {
       if (this.onHistoryUp) this.onHistoryUp();
       return;
     }
 
+    // Down: history forward
     if (matchesKey(data, "down")) {
       if (this.onHistoryDown) this.onHistoryDown();
       return;
     }
 
+    // Enter without Shift: submit
     if (matchesKey(data, "enter") && !matchesKey(data, "shift+enter")) {
-      const value = this.getValue();
-      if (this.onSubmit) this.onSubmit(value);
+      if (this.onSubmit) this.onSubmit(this.getValue());
       return;
     }
 
+    // Escape: clear
     if (matchesKey(data, "escape")) {
       this.setValue("");
+      if (this.onValueChanged) this.onValueChanged("");
       return;
     }
 
+    // Let Input handle character insertion, cursor movement, deletion
     super.handleInput(data);
+
+    // After any value change, update suggestions
+    if (this.onValueChanged) this.onValueChanged(this.getValue());
+  }
+
+  setValue(value) {
+    super.setValue(value);
+    if (this.onValueChanged) this.onValueChanged(value);
   }
 
   render(width) {
+    // Strip Input's internal "> " prompt and use our own
+    // Input.render returns ["$PROMPT$TEXT$PAD"] where $PROMPT is "> "
+    const raw = super.render(width);
     const prefix = chalk.green("you> ");
     const prefixLen = visibleWidth(prefix);
-    const inputWidth = Math.max(20, width - prefixLen);
-    const lines = super.render(inputWidth);
-    if (lines.length > 0) lines[0] = prefix + lines[0];
-    return lines;
+    if (raw.length > 0) {
+      // Remove Input's internal "> " prefix if present
+      let line = raw[0];
+      if (line.startsWith("> ")) line = line.slice(2);
+      // Add our prefix + pad
+      const padLen = Math.max(0, width - prefixLen - visibleWidth(line));
+      line = prefix + line + " ".repeat(padLen);
+      return [line];
+    }
+    return [prefix + " ".repeat(Math.max(0, width - prefixLen))];
   }
 }

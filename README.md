@@ -9,6 +9,7 @@ This repository implements the plan-v2 CLI MVP spine:
 - chat sessions and `alexandria --continue`
 - deterministic local micro provider plus configurable OpenAI-compatible provider support
 - packet-grounded `@micro` / `@reviewer` model turns that call Alexandria `/packet` before the model call
+- daemon-executed read-only Alexandria model tools: status, search, list, packet pick, and proof lookup
 - Alexandria `/packet` briefing renderer
 - local and ChatGPT handoff records
 - structured `local-command` specialist runs
@@ -30,6 +31,7 @@ what should we build first?
 /schedule hnd_001
 /handoff chatgpt "critique this briefing"
 /runs
+/tools
 /q
 ```
 
@@ -75,6 +77,16 @@ The default `micro_default` integration is deterministic and local so tests work
 ```
 
 The automated suite includes a fake OpenAI-compatible HTTP server and verifies that both the API and CLI `@micro` chat path call `/v1/chat/completions`. The provider request is also checked for injected Alexandria packet context: admitted evidence, rejected-context metadata boundaries, and route id.
+
+Responses-style providers are supported with daemon-side tool execution. For the local CodexGo proxy:
+
+```powershell
+$env:OPENCODE_GO_PROXY_KEY = Get-Content C:\Users\arahe\.codex\tmp\opencode-go-proxy.token -Raw
+.\alexandria.cmd integration add openai-compatible --id opencode_go_reviewer --role reviewer --base-url http://127.0.0.1:14531 --chat-path /v1/responses --model minimax-m2.5 --api-key-env OPENCODE_GO_PROXY_KEY
+.\alexandria.cmd --print "@reviewer Use alexandria_status and answer with the memory count."
+```
+
+Tool calls are stored in SQLite, emitted as events, and visible on resume or with `/tools`.
 
 ## First-Run Setup Flags
 

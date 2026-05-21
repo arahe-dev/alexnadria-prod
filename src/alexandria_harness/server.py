@@ -24,7 +24,7 @@ from .db import (
     row_to_dict,
     rows_to_dicts,
 )
-from .micro_provider import chat_with_micro
+from .micro_provider import chat_with_micro, chat_with_micro_tools
 from .runner import schedule_local_run
 from .util import compact_json, utc_now
 
@@ -128,7 +128,18 @@ class HarnessApp:
                 (chat_id,),
             ).fetchall()
         )
-        return {"chat": chat, "messages": messages, "briefings": briefings, "handoffs": handoffs, "chatgpt_handoffs": chatgpt_handoffs, "runs": runs}
+        tool_calls = rows_to_dicts(
+            self.conn.execute("SELECT * FROM tool_calls WHERE chat_id = ? ORDER BY created_at", (chat_id,)).fetchall()
+        )
+        return {
+            "chat": chat,
+            "messages": messages,
+            "briefings": briefings,
+            "handoffs": handoffs,
+            "chatgpt_handoffs": chatgpt_handoffs,
+            "runs": runs,
+            "tool_calls": tool_calls,
+        }
 
     def post_message(self, chat_id: str, body: dict) -> dict:
         content = (body.get("content") or "").strip().lstrip("\ufeff")
@@ -232,6 +243,21 @@ class HarnessApp:
                 approvals = rows_to_dicts(self.conn.execute("SELECT * FROM approvals WHERE status = 'pending' ORDER BY created_at").fetchall())
                 reply = "No pending approvals." if not approvals else "\n".join(f"{item['id']} {item['action_type']} run={item.get('run_id')}" for item in approvals)
                 assistant = insert_chat_message(self.conn, chat_id=chat_id, role="assistant", actor="@alexandria", content=reply)
+            elif content.startswith("/tools"):
+                tool_calls = rows_to_dicts(
+                    self.conn.execute(
+                        "SELECT * FROM tool_calls WHERE chat_id = ? ORDER BY created_at DESC LIMIT 10",
+                        (chat_id,),
+                    ).fetchall()
+                )
+                if not tool_calls:
+                    reply = "No tool calls yet."
+                else:
+                    reply = "\n".join(
+                        f"{item['id']} {item['status']} {item['tool_name']}"
+                        for item in reversed(tool_calls)
+                    )
+                assistant = insert_chat_message(self.conn, chat_id=chat_id, role="assistant", actor="@alexandria", content=reply)
             elif content.startswith("/agent"):
                 agent = content.removeprefix("/agent").strip().lstrip("@")
                 if agent not in {"micro", "specialist", "reviewer"}:
@@ -295,7 +321,14 @@ class HarnessApp:
                     integration = self._integration_for_role(role) or self._integration_for_role("micro")
                     briefing = self._compile_model_turn_briefing(chat, chat_id, prompt, actor, integration)
                     history = self._openai_messages(chat_id, prompt, briefing)
-                    reply = chat_with_micro(integration, history)
+                    model_result = chat_with_micro_tools(
+                        integration,
+                        history,
+                        tools=self._alexandria_tool_specs(),
+                        execute_tool=lambda name, args: self._execute_alexandria_tool(chat, chat_id, name, args),
+                    )
+                    reply = model_result["content"]
+                    tool_calls = model_result.get("tool_calls") or []
                     assistant = insert_chat_message(
                         self.conn,
                         chat_id=chat_id,
@@ -304,6 +337,10 @@ class HarnessApp:
                         content=reply,
                         briefing_id=briefing["id"],
                         integration_id=integration["id"] if integration else None,
+                        metadata={
+                            "tool_call_ids": [record.get("tool_call_id") for record in tool_calls if record.get("tool_call_id")],
+                            "tool_call_count": len(tool_calls),
+                        },
                     )
                     append_event(
                         self.conn,
@@ -314,6 +351,7 @@ class HarnessApp:
                             "actor": actor,
                             "briefing_id": briefing["id"],
                             "route_id": briefing.get("route_id"),
+                            "tool_call_count": len(tool_calls),
                         },
                         workspace_id=chat["workspace_id"],
                     )
@@ -385,6 +423,184 @@ class HarnessApp:
         if not ordered or ordered[-1]["content"] != prompt:
             messages.append({"role": "user", "content": prompt})
         return messages
+
+    def _alexandria_tool_specs(self) -> list[dict[str, Any]]:
+        return [
+            {
+                "name": "alexandria_status",
+                "description": "Check Alexandria core health and memory count.",
+                "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
+            },
+            {
+                "name": "alexandria_search_memories",
+                "description": "Search Alexandria durable memory by query. Use this for targeted memory lookup.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "query": {"type": "string"},
+                        "limit": {"type": "integer", "minimum": 1, "maximum": 25},
+                        "include_text": {"type": "boolean"},
+                    },
+                    "required": ["query"],
+                    "additionalProperties": False,
+                },
+            },
+            {
+                "name": "alexandria_list_memories",
+                "description": "List recent Alexandria memories by metadata, optionally including text.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "limit": {"type": "integer", "minimum": 1, "maximum": 25},
+                        "offset": {"type": "integer", "minimum": 0},
+                        "include_text": {"type": "boolean"},
+                    },
+                    "additionalProperties": False,
+                },
+            },
+            {
+                "name": "alexandria_pick_memories",
+                "description": "Build an Alexandria context packet for a task using helper-lazy or D-ACCA routing.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "query": {"type": "string"},
+                        "strategy": {"type": "string", "enum": ["helper-lazy", "d-acca"]},
+                        "top_k": {"type": "integer", "minimum": 1, "maximum": 10},
+                        "include_proof": {"type": "boolean"},
+                    },
+                    "required": ["query"],
+                    "additionalProperties": False,
+                },
+            },
+            {
+                "name": "alexandria_get_proof",
+                "description": "Fetch route proof metadata for a prior Alexandria route_id.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {"route_id": {"type": "string"}},
+                    "required": ["route_id"],
+                    "additionalProperties": False,
+                },
+            },
+        ]
+
+    def _execute_alexandria_tool(self, chat: dict, chat_id: str, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        args = arguments if isinstance(arguments, dict) else {}
+        tool_call_id = next_id(self.conn, "tool_calls", "tool")
+        now = utc_now()
+        self.conn.execute(
+            """
+            INSERT INTO tool_calls(id, chat_id, run_id, tool_name, request_json, status, result_json, created_at)
+            VALUES (?, ?, ?, ?, ?, 'started', ?, ?)
+            """,
+            (tool_call_id, chat_id, "", name, compact_json(args), compact_json({}), now),
+        )
+        append_event(
+            self.conn,
+            "tool.call",
+            {"chat_id": chat_id, "tool_call_id": tool_call_id, "tool_name": name},
+            workspace_id=chat["workspace_id"],
+        )
+        try:
+            result = self._run_alexandria_tool(chat, name, args)
+            status = "completed"
+        except Exception as exc:  # noqa: BLE001 - tool failures are returned to the model and persisted
+            result = {"ok": False, "error": str(exc)}
+            status = "failed"
+        result = result if isinstance(result, dict) else {"value": result}
+        completed_at = utc_now()
+        self.conn.execute(
+            "UPDATE tool_calls SET status = ?, result_json = ?, completed_at = ? WHERE id = ?",
+            (status, compact_json(result), completed_at, tool_call_id),
+        )
+        event_type = "tool.result" if status == "completed" else "tool.failed"
+        append_event(
+            self.conn,
+            event_type,
+            {
+                "chat_id": chat_id,
+                "tool_call_id": tool_call_id,
+                "tool_name": name,
+                "status": status,
+                "summary": self._tool_result_summary(name, result),
+            },
+            workspace_id=chat["workspace_id"],
+        )
+        append_audit(
+            self.conn,
+            event_type,
+            {"chat_id": chat_id, "tool_call_id": tool_call_id, "tool_name": name, "status": status},
+        )
+        return {"tool_call_id": tool_call_id, "status": status, **result}
+
+    def _run_alexandria_tool(self, chat: dict, name: str, args: dict[str, Any]) -> dict[str, Any]:
+        if name == "alexandria_status":
+            return self.core.health()
+        if name == "alexandria_search_memories":
+            query = str(args.get("query") or "").strip()
+            if not query:
+                raise ApiError(400, "alexandria_search_memories requires query")
+            return self.core.search(
+                query,
+                limit=self._bounded_int(args.get("limit"), default=5, minimum=1, maximum=25),
+                include_text=self._truthy(args.get("include_text")),
+            )
+        if name == "alexandria_list_memories":
+            return self.core.memories(
+                limit=self._bounded_int(args.get("limit"), default=10, minimum=1, maximum=25),
+                offset=self._bounded_int(args.get("offset"), default=0, minimum=0, maximum=10_000),
+                include_text=self._truthy(args.get("include_text")),
+            )
+        if name == "alexandria_pick_memories":
+            query = str(args.get("query") or "").strip()
+            if not query:
+                raise ApiError(400, "alexandria_pick_memories requires query")
+            strategy = args.get("strategy") or "helper-lazy"
+            if strategy not in {"helper-lazy", "d-acca"}:
+                raise ApiError(400, "strategy must be helper-lazy or d-acca")
+            packet = self.core.packet(query, strategy=strategy, audience=chat.get("audience") or "local_agent")
+            return {
+                "route_id": packet_route_id(packet),
+                "selected_ids": packet.get("selected_ids") or packet.get("route_summary", {}).get("selected_ids") or [],
+                "decision": packet.get("decision") or packet.get("route_summary", {}).get("decision"),
+                "model_visible_packet": packet.get("model_visible_packet") or packet.get("packet") or {},
+                "route_summary": packet.get("route_summary") or {},
+            }
+        if name == "alexandria_get_proof":
+            route_id = str(args.get("route_id") or "").strip()
+            if not route_id:
+                raise ApiError(400, "alexandria_get_proof requires route_id")
+            return self.get_proof(route_id)
+        raise ApiError(400, f"unsupported Alexandria tool: {name}")
+
+    def _tool_result_summary(self, name: str, result: dict[str, Any]) -> dict[str, Any]:
+        if name == "alexandria_status":
+            return {"ok": result.get("ok"), "memory_count": result.get("memory_count")}
+        if name in {"alexandria_search_memories", "alexandria_list_memories"}:
+            items = result.get("items") or result.get("memories") or []
+            return {"count": result.get("count") or len(items), "ids": [item.get("id") for item in items[:5] if isinstance(item, dict)]}
+        if name == "alexandria_pick_memories":
+            return {"route_id": result.get("route_id"), "selected_ids": result.get("selected_ids"), "decision": result.get("decision")}
+        if name == "alexandria_get_proof":
+            return {"route_id": result.get("route_id"), "decision": result.get("decision") or result.get("route_proof", {}).get("decision")}
+        return {"ok": result.get("ok", True)}
+
+    @staticmethod
+    def _bounded_int(value: Any, *, default: int, minimum: int, maximum: int) -> int:
+        try:
+            number = int(value)
+        except (TypeError, ValueError):
+            number = default
+        return max(minimum, min(maximum, number))
+
+    @staticmethod
+    def _truthy(value: Any) -> bool:
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, str):
+            return value.strip().lower() in {"1", "true", "yes", "on"}
+        return bool(value)
 
     def _create_specialist_handoff(self, chat: dict, chat_id: str, task: str) -> dict:
         integration = self._integration_for_role("specialist")
@@ -896,7 +1112,7 @@ button, a.button {{ display: inline-block; margin: 8px 8px 8px 0; padding: 8px 1
                 "api_key_ref": body.get("api_key_ref") or f"env:{api_key_env}",
             }
             default_tier = "chat_only"
-            capabilities = {"chat": True, "tools": False}
+            capabilities = {"chat": True, "tools": True}
             label = body.get("label") or "OpenAI-compatible micro provider"
         elif kind == "local_command":
             integration_id = integration_id or "local_command"

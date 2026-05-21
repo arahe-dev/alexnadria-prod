@@ -596,6 +596,8 @@ def format_chat_summary(chat: dict) -> str:
         lines.append("chatgpt: " + ", ".join(item["id"] for item in chat["chatgpt_handoffs"]))
     if chat.get("runs"):
         lines.append("runs: " + ", ".join(f"{item['id']}:{item['status']}" for item in chat["runs"]))
+    if chat.get("tool_calls"):
+        lines.append("tools: " + ", ".join(f"{item['id']}:{item['status']}:{item['tool_name']}" for item in chat["tool_calls"]))
     lines.append("messages:")
     for msg in chat.get("messages", [])[-12:]:
         lines.append(f"{msg['actor']:>11}  {msg['content']}")

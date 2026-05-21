@@ -174,6 +174,7 @@ class HarnessServerCase(unittest.TestCase):
         }
         self.assertIn(1, versions)
         self.assertIn(2, versions)
+        self.assertIn(3, versions)
 
     def test_custom_openai_compatible_provider_drives_micro_chat_and_cli(self) -> None:
         fake = FakeOpenAIServer()
@@ -240,6 +241,48 @@ class HarnessServerCase(unittest.TestCase):
         self.assertEqual(fake.last_body["model"], "fake-responses-model")
         self.assertIn("Fixture admitted context for: hello responses server", fake.last_body["input"])
         self.assertIn("USER:\nhello responses server", fake.last_body["input"])
+
+    def test_responses_provider_can_call_alexandria_memory_tools(self) -> None:
+        fake = FakeToolResponsesServer()
+        fake.start()
+        self.addCleanup(fake.stop)
+        os.environ["ALEXANDRIA_MICRO_API_KEY"] = "fake-secret"
+        self.client.create_integration(
+            kind="openai_compatible",
+            id="micro_default",
+            role="micro",
+            base_url=fake.base_url,
+            chat_path="/v1/responses",
+            model="fake-tool-model",
+            api_key_env="ALEXANDRIA_MICRO_API_KEY",
+        )
+        chat = self.client.create_chat("tool loop")
+        chat_id = chat["chat"]["id"]
+        reply = self.client.post_message(chat_id, "@micro use tools to search daemon spine")
+
+        self.assertIn("tool result first_memory_id=mem_001", reply["assistant_message"]["content"])
+        self.assertGreaterEqual(len(fake.bodies), 2)
+        self.assertEqual(fake.bodies[0]["tools"][0]["name"], "alexandria_status")
+        tool_names = {tool["name"] for tool in fake.bodies[0]["tools"]}
+        self.assertIn("alexandria_search_memories", tool_names)
+        self.assertIn("Alexandria tool alexandria_search_memories returned", fake.bodies[1]["input"])
+        self.assertIn("mem_001", fake.bodies[1]["input"])
+
+        rows = self.app.conn.execute(
+            "SELECT * FROM tool_calls WHERE chat_id = ? ORDER BY created_at",
+            (chat_id,),
+        ).fetchall()
+        self.assertEqual(len(rows), 1)
+        tool_call = dict(rows[0])
+        self.assertEqual(tool_call["tool_name"], "alexandria_search_memories")
+        self.assertEqual(tool_call["status"], "completed")
+        resumed = self.client.get_chat(chat_id)
+        self.assertEqual(resumed["tool_calls"][0]["id"], "tool_001")
+        tools_reply = self.client.post_message(chat_id, "/tools")
+        self.assertIn("tool_001 completed alexandria_search_memories", tools_reply["assistant_message"]["content"])
+        stream = self._read_stream()
+        self.assertIn("event: tool.call", stream)
+        self.assertIn("event: tool.result", stream)
 
     def test_chatgpt_handoff_prompt_page_artifact_and_setup_guide(self) -> None:
         chat = self.client.create_chat("chatgpt handoff")
@@ -447,6 +490,71 @@ class FakeResponsesServer:
     @property
     def last_body(self) -> dict:
         return FakeResponsesHandler.last_body or {}
+
+    def start(self) -> None:
+        self.thread.start()
+
+    def stop(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=5)
+
+
+class FakeToolResponsesHandler(BaseHTTPRequestHandler):
+    bodies: list[dict] = []
+
+    def log_message(self, format: str, *args) -> None:  # noqa: A002
+        return
+
+    def do_POST(self) -> None:
+        if self.path != "/v1/responses":
+            self.send_error(404)
+            return
+        length = int(self.headers.get("Content-Length") or "0")
+        body = json.loads(self.rfile.read(length).decode("utf-8"))
+        FakeToolResponsesHandler.bodies.append(body)
+        if "Alexandria tool alexandria_search_memories returned" not in body.get("input", ""):
+            payload = {
+                "output": [
+                    {
+                        "type": "function_call",
+                        "name": "alexandria_search_memories",
+                        "call_id": "call_001",
+                        "arguments": json.dumps({"query": "daemon spine", "limit": 2, "include_text": False}),
+                    }
+                ]
+            }
+        else:
+            payload = {
+                "output": [
+                    {
+                        "type": "message",
+                        "role": "assistant",
+                        "content": [{"type": "output_text", "text": "tool result first_memory_id=mem_001"}],
+                    }
+                ]
+            }
+        self._send_json(payload)
+
+    def _send_json(self, body: dict) -> None:
+        raw = json.dumps(body).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+
+class FakeToolResponsesServer:
+    def __init__(self) -> None:
+        FakeToolResponsesHandler.bodies = []
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), FakeToolResponsesHandler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.base_url = f"http://127.0.0.1:{self.server.server_port}"
+
+    @property
+    def bodies(self) -> list[dict]:
+        return FakeToolResponsesHandler.bodies
 
     def start(self) -> None:
         self.thread.start()

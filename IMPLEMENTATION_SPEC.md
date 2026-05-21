@@ -23,7 +23,8 @@ This implementation targets the CLI-first control-board loop in `plan-v2.md`:
 9. Configure and test an OpenAI-compatible `@micro` provider.
 10. Ground `@micro` / `@reviewer` model turns by compiling an Alexandria `/packet` briefing before the model call and injecting the agent-safe Markdown into the OpenAI-compatible request.
 11. Create ChatGPT handoff prompt artifacts and print the MCP setup guide.
-12. Expose the same surfaces through programmatic daemon APIs.
+12. Let OpenAI-compatible model turns request read-only Alexandria tools, execute those tools inside the daemon, persist `tool_calls`, emit `tool.call` / `tool.result` events, and feed results back to the model.
+13. Expose the same surfaces through programmatic daemon APIs.
 
 ## Non-Goals For This Slice
 
@@ -33,6 +34,6 @@ This implementation targets the CLI-first control-board loop in `plan-v2.md`:
 - Autonomous ChatGPT send.
 - Full approval decision workflow beyond pending-list/readiness plumbing.
 - External audience grants beyond fail-closed local-agent briefing behavior.
-- Tool router execution beyond schema/API scaffolding.
+- Write/destructive Alexandria tools such as import, feedback, and forget.
 
 These are v0.1+ once the CLI harness spine is proven.

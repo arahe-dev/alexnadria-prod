@@ -9,7 +9,7 @@ from .config import HarnessPaths, ensure_dirs, load_state
 from .util import compact_json, parse_json, utc_now
 
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 def connect(db_path: Path) -> sqlite3.Connection:
@@ -179,7 +179,8 @@ def migrate(conn: sqlite3.Connection) -> None:
 
         CREATE TABLE IF NOT EXISTS tool_calls(
           id TEXT PRIMARY KEY,
-          run_id TEXT NOT NULL,
+          chat_id TEXT,
+          run_id TEXT,
           tool_name TEXT NOT NULL,
           request_json TEXT NOT NULL,
           status TEXT NOT NULL,
@@ -239,6 +240,17 @@ def migrate(conn: sqlite3.Connection) -> None:
             "INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)",
             (2, "plan_v2_control_board_surfaces", utc_now()),
         )
+    tool_call_columns = {
+        row["name"]
+        for row in conn.execute("PRAGMA table_info(tool_calls)").fetchall()
+    }
+    if "chat_id" not in tool_call_columns:
+        conn.execute("ALTER TABLE tool_calls ADD COLUMN chat_id TEXT")
+    if 3 not in applied:
+        conn.execute(
+            "INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)",
+            (3, "chat_model_tool_calls", utc_now()),
+        )
     conn.commit()
 
 
@@ -279,7 +291,7 @@ def ensure_default_records(conn: sqlite3.Connection, paths: HarnessPaths) -> Non
             state.get("default_micro_integration_id") or "micro_default",
             "Deterministic micro provider",
             compact_json(micro_spec),
-            compact_json({"chat": True, "tools": False}),
+            compact_json({"chat": True, "tools": True}),
             now,
             now,
         ),

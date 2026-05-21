@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any
+import urllib.parse
 
 from .http import request_json
 
@@ -79,6 +80,36 @@ class AlexandriaClient:
                 "activated_experts": ["fixture"],
             }
         return request_json("GET", f"{self.base_url}/proof/{route_id}", timeout=10)
+
+    def search(self, query: str, limit: int = 5, include_text: bool = False) -> dict:
+        if self.base_url.startswith("fixture://"):
+            text = "Fixture admitted context for daemon spine and Alexandria CLI harness."
+            return {
+                "query": query,
+                "count": 1,
+                "items": [
+                    {
+                        "id": "mem_001",
+                        "authority": "high",
+                        "source_family": "workflow_trace",
+                        "staleness": "current",
+                        "tags": ["alexandria", "fixture"],
+                        **({"text": text} if include_text else {}),
+                    }
+                ],
+            }
+        params = urllib.parse.urlencode(
+            {"q": query, "limit": limit, "include_text": "true" if include_text else "false"}
+        )
+        return request_json("GET", f"{self.base_url}/search?{params}", timeout=10)
+
+    def memories(self, limit: int = 10, offset: int = 0, include_text: bool = False) -> dict:
+        if self.base_url.startswith("fixture://"):
+            return self.search("fixture", limit=limit, include_text=include_text)
+        params = urllib.parse.urlencode(
+            {"limit": limit, "offset": offset, "include_text": "true" if include_text else "false"}
+        )
+        return request_json("GET", f"{self.base_url}/memories?{params}", timeout=10)
 
 
 def packet_evidence(packet_response: dict) -> list[dict]:

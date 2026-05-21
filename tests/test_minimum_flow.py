@@ -59,9 +59,10 @@ class HarnessServerCase(unittest.TestCase):
         chat_id = chat["chat"]["id"]
         reply = self.client.post_message(chat_id, "what should we build first?")
         self.assertIn("daemon spine", reply["assistant_message"]["content"])
+        self.assertEqual(reply["assistant_message"]["briefing_id"], "brf_001")
 
         briefing_reply = self.client.post_message(chat_id, "/brief daemon spine")
-        self.assertIn("Created briefing brf_001", briefing_reply["assistant_message"]["content"])
+        self.assertIn("Created briefing brf_002", briefing_reply["assistant_message"]["content"])
 
         handoff_reply = self.client.post_message(chat_id, '/handoff local "echo hello with this briefing"')
         self.assertIn("Created handoff hnd_001", handoff_reply["assistant_message"]["content"])
@@ -77,6 +78,7 @@ class HarnessServerCase(unittest.TestCase):
 
         resumed = self.client.get_chat(chat_id)
         self.assertEqual(resumed["briefings"][0]["id"], "brf_001")
+        self.assertEqual(resumed["briefings"][1]["id"], "brf_002")
         self.assertEqual(resumed["handoffs"][0]["id"], "hnd_001")
         self.assertEqual(resumed["runs"][0]["id"], "run_001")
 
@@ -107,7 +109,7 @@ class HarnessServerCase(unittest.TestCase):
             timeout=30,
         )
         self.assertEqual(resumed.returncode, 0, resumed.stderr)
-        self.assertIn("brf_001", resumed.stdout)
+        self.assertIn("brf_", resumed.stdout)
         self.assertIn("hnd_001", resumed.stdout)
         self.assertIn("run_001:completed", resumed.stdout)
 
@@ -197,7 +199,12 @@ class HarnessServerCase(unittest.TestCase):
         chat = self.client.create_chat("custom micro")
         reply = self.client.post_message(chat["chat"]["id"], "@micro hello custom server")
         self.assertEqual(reply["assistant_message"]["actor"], "@micro")
+        self.assertEqual(reply["assistant_message"]["briefing_id"], "brf_001")
         self.assertIn("custom micro says: hello custom server", reply["assistant_message"]["content"])
+        provider_context = "\n".join(message["content"] for message in fake.last_body["messages"])
+        self.assertIn("Fixture admitted context for: hello custom server", provider_context)
+        self.assertIn("REJECTED CONTEXT", provider_context)
+        self.assertIn("route_id: route_001", provider_context)
 
         env = self._cli_env()
         env["ALEXANDRIA_MICRO_API_KEY"] = "fake-secret"

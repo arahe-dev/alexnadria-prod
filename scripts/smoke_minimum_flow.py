@@ -52,14 +52,14 @@ def main() -> int:
                 ]
             ),
         )
-        if "Created briefing brf_001" not in transcript:
+        if "Created briefing brf_" not in transcript:
             raise SystemExit(transcript)
         if "Created handoff hnd_001" not in transcript:
             raise SystemExit(transcript)
         if "Run run_001 started" not in transcript:
             raise SystemExit(transcript)
         resumed = run([sys.executable, "-m", "alexandria_harness", "--continue"], env)
-        for expected in ("brf_001", "hnd_001", "run_001:completed"):
+        for expected in ("brf_", "hnd_001", "run_001:completed"):
             if expected not in resumed:
                 raise SystemExit(resumed)
         run([sys.executable, "-m", "alexandria_harness", "harness", "stop"], env)

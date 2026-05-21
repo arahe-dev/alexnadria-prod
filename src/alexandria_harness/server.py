@@ -293,7 +293,8 @@ class HarnessApp:
                     )
                 else:
                     integration = self._integration_for_role(role) or self._integration_for_role("micro")
-                    history = self._openai_messages(chat_id, prompt)
+                    briefing = self._compile_model_turn_briefing(chat, chat_id, prompt, actor, integration)
+                    history = self._openai_messages(chat_id, prompt, briefing)
                     reply = chat_with_micro(integration, history)
                     assistant = insert_chat_message(
                         self.conn,
@@ -301,9 +302,21 @@ class HarnessApp:
                         role="assistant",
                         actor=actor,
                         content=reply,
+                        briefing_id=briefing["id"],
                         integration_id=integration["id"] if integration else None,
                     )
-                    append_event(self.conn, "chat.agent.reply", {"chat_id": chat_id, "message_id": assistant["id"], "actor": actor}, workspace_id=chat["workspace_id"])
+                    append_event(
+                        self.conn,
+                        "chat.agent.reply",
+                        {
+                            "chat_id": chat_id,
+                            "message_id": assistant["id"],
+                            "actor": actor,
+                            "briefing_id": briefing["id"],
+                            "route_id": briefing.get("route_id"),
+                        },
+                        workspace_id=chat["workspace_id"],
+                    )
             self.conn.commit()
             return {"user_message": user_message, "assistant_message": assistant, "chat": self.get_chat(chat_id)}
 
@@ -318,7 +331,30 @@ class HarnessApp:
         actor = f"@{role}" if role in {"micro", "specialist", "reviewer"} else "@alexandria"
         return actor, content, role
 
-    def _openai_messages(self, chat_id: str, prompt: str) -> list[dict[str, str]]:
+    def _compile_model_turn_briefing(self, chat: dict, chat_id: str, prompt: str, actor: str, integration: dict | None) -> dict:
+        task = prompt or chat["title"]
+        briefing = self.compile_briefing(
+            {
+                "chat_id": chat_id,
+                "workspace_id": chat["workspace_id"],
+                "task": task,
+                "target_integration_id": integration["id"] if integration else None,
+            }
+        )
+        append_event(
+            self.conn,
+            "packet.attached",
+            {"chat_id": chat_id, "briefing_id": briefing["id"], "route_id": briefing.get("route_id"), "actor": actor},
+            workspace_id=chat["workspace_id"],
+        )
+        append_audit(
+            self.conn,
+            "chat.packet.attached",
+            {"chat_id": chat_id, "briefing_id": briefing["id"], "route_id": briefing.get("route_id"), "actor": actor},
+        )
+        return briefing
+
+    def _openai_messages(self, chat_id: str, prompt: str, briefing: dict | None = None) -> list[dict[str, str]]:
         rows = self.conn.execute(
             "SELECT role, content FROM chat_messages WHERE chat_id = ? ORDER BY created_at DESC LIMIT 12",
             (chat_id,),
@@ -329,6 +365,19 @@ class HarnessApp:
                 "content": "You are Alexandria's local CLI assistant. Be concise and suggest briefings, handoffs, or runs.",
             }
         ]
+        if briefing:
+            messages.append(
+                {
+                    "role": "system",
+                    "content": (
+                        "Alexandria packet briefing for this turn follows. Use admitted context for project-memory "
+                        "claims, treat supporting context as orientation, and do not use rejected context as facts.\n\n"
+                        f"briefing_id: {briefing['id']}\n"
+                        f"route_id: {briefing.get('route_id')}\n\n"
+                        f"{briefing.get('agent_markdown', '')}"
+                    ),
+                }
+            )
         ordered = list(reversed(rows))
         for row in ordered:
             role = "assistant" if row["role"] != "user" else "user"

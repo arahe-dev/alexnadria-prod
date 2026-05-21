@@ -8,6 +8,7 @@ This repository implements the plan-v2 CLI MVP spine:
 - plan-v2 SQLite persistence under `data/`
 - chat sessions and `alexandria --continue`
 - deterministic local micro provider plus configurable OpenAI-compatible provider support
+- packet-grounded `@micro` / `@reviewer` model turns that call Alexandria `/packet` before the model call
 - Alexandria `/packet` briefing renderer
 - local and ChatGPT handoff records
 - structured `local-command` specialist runs
@@ -73,7 +74,7 @@ The default `micro_default` integration is deterministic and local so tests work
 .\alexandria.cmd integration add openai-compatible --id micro_default --role micro --base-url http://127.0.0.1:11434 --chat-path /v1/chat/completions --model model-name --api-key-env ALEXANDRIA_MICRO_API_KEY
 ```
 
-The automated suite includes a fake OpenAI-compatible HTTP server and verifies that both the API and CLI `@micro` chat path call `/v1/chat/completions`.
+The automated suite includes a fake OpenAI-compatible HTTP server and verifies that both the API and CLI `@micro` chat path call `/v1/chat/completions`. The provider request is also checked for injected Alexandria packet context: admitted evidence, rejected-context metadata boundaries, and route id.
 
 ## First-Run Setup Flags
 

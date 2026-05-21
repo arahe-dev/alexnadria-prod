@@ -21,8 +21,9 @@ This implementation targets the CLI-first control-board loop in `plan-v2.md`:
 7. Capture stdout/stderr, events, run state, and artifacts.
 8. `alexandria --continue` shows the same chat, briefing, handoff, and run.
 9. Configure and test an OpenAI-compatible `@micro` provider.
-10. Create ChatGPT handoff prompt artifacts and print the MCP setup guide.
-11. Expose the same surfaces through programmatic daemon APIs.
+10. Ground `@micro` / `@reviewer` model turns by compiling an Alexandria `/packet` briefing before the model call and injecting the agent-safe Markdown into the OpenAI-compatible request.
+11. Create ChatGPT handoff prompt artifacts and print the MCP setup guide.
+12. Expose the same surfaces through programmatic daemon APIs.
 
 ## Non-Goals For This Slice
 

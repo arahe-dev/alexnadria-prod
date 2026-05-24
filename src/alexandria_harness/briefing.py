@@ -10,6 +10,7 @@ def render_briefing(
     audience: str,
     strategy: str,
     packet_response: dict,
+    quality_metadata: dict | None = None,
 ) -> tuple[dict, str]:
     route_id = packet_route_id(packet_response) or "route_unknown"
     admitted = packet_evidence(packet_response)
@@ -45,16 +46,20 @@ def render_briefing(
         "route_proof_summary": route_summary,
         "recommended_action": "Use allowed context as primary context. Treat supporting context as orientation only.",
     }
+    render_policy = {
+        "include_rejected_text_in_agent_markdown": False,
+        "include_rejected_metadata_in_agent_markdown": True,
+    }
+    if quality_metadata:
+        render_policy["quality"] = quality_metadata
     briefing = {
         "briefing_id": briefing_id,
         "route_id": route_id,
         "query": task,
         "strategy": strategy,
         "audience": audience,
-        "render_policy": {
-            "include_rejected_text_in_agent_markdown": False,
-            "include_rejected_metadata_in_agent_markdown": True,
-        },
+        "quality": quality_metadata or {},
+        "render_policy": render_policy,
         "sections": sections,
         "packet_response": packet_response,
     }

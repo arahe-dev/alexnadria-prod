@@ -40,10 +40,7 @@ async function main() {
   tui.addInputListener((data) => {
     if (matchesKey(data, "ctrl+c")) {
       if (app.streaming && app.streamAbort) {
-        app.streamAbort.abort();
-        app.streaming = false;
-        app._addSystem("Cancelled.");
-        app._hideSpinner();
+        app.cancelStream();
         return { consume: true };
       }
       const now = Date.now();
@@ -52,7 +49,7 @@ async function main() {
         return { consume: true };
       }
       lastCtrlC = now;
-      app._addSystem(chalk.dim("Press Ctrl+C again to exit."));
+      app._addSys(chalk.dim("Press Ctrl+C again to exit."));
       return { consume: true };
     }
     if (matchesKey(data, "ctrl+l")) {
@@ -93,15 +90,19 @@ async function runSmoke() {
   console.log("Testing streaming endpoint...");
   
   let chunks = 0, tools = 0, totalText = "";
-  const stream = await daemon.streamChatMessage(cid, "@micro In one sentence, what is Alexandria?", (event) => {
+  const stream = daemon.streamChatMessage(cid, "@micro In one sentence, what is Alexandria?", (event) => {
     if (event.type === "chunk") { chunks++; totalText += event.text; }
     if (event.type === "tool_call") { tools++; console.log(`  [${event.name}]`); }
+    if (event.type === "error" || event.error) {
+      throw new Error(event.error || "stream failed");
+    }
     if (event.type === "done") {
       console.log(`Done: ${event.elapsed_ms}ms  chunks=${chunks}  tools=${tools}`);
       console.log("Reply:", (event.content || totalText).slice(0, 120));
       console.log("PASS" + (chunks > 0 ? "" : " (no chunks, but streaming works)"));
     }
   });
+  await stream.done;
 }
 
 main().catch((err) => {

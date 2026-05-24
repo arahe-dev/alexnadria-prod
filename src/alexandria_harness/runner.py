@@ -123,6 +123,7 @@ def _create_run(conn, paths, handoff: dict, integration: dict, briefing: dict | 
     }
 
     with guard:
+        conn.execute("UPDATE handoffs SET effective_tier = ? WHERE id = ?", (effective_tier, handoff["id"]))
         conn.execute(
             """
             INSERT INTO runs(

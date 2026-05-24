@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "alexandria.chat_view.v1",
+  "title": "Alexandria Chat View",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["chat", "messages", "mode", "available_commands"],
+  "properties": {
+    "chat": {"type": "object"},
+    "messages": {"type": "array", "items": {"type": "object"}},
+    "briefings": {"type": "array", "items": {"type": "object"}},
+    "handoffs": {"type": "array", "items": {"type": "object"}},
+    "chatgpt_handoffs": {"type": "array", "items": {"type": "object"}},
+    "runs": {"type": "array", "items": {"type": "object"}},
+    "tool_calls": {"type": "array", "items": {"type": "object"}},
+    "active_run": {"type": ["object", "null"]},
+    "latest_briefing": {"type": ["object", "null"]},
+    "pending_approvals": {"type": "array", "items": {"type": "object"}},
+    "recent_events": {"type": "array", "items": {"type": "object"}},
+    "artifacts": {"type": "array", "items": {"type": "object"}},
+    "available_commands": {"type": "array", "items": {"$ref": "alexandria.command.v1"}},
+    "mode": {"type": "string", "enum": ["chat", "brief", "build"]}
+  }
+}

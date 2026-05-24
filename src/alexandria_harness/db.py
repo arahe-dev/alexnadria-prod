@@ -9,7 +9,7 @@ from .config import HarnessPaths, ensure_dirs, load_state
 from .util import compact_json, parse_json, utc_now
 
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 
 def connect(db_path: Path) -> sqlite3.Connection:
@@ -60,6 +60,7 @@ def migrate(conn: sqlite3.Connection) -> None:
           title TEXT NOT NULL,
           default_integration_role TEXT NOT NULL DEFAULT 'micro',
           audience TEXT NOT NULL DEFAULT 'local_agent',
+          session_mode TEXT NOT NULL DEFAULT 'chat',
           status TEXT NOT NULL DEFAULT 'active',
           created_at TEXT NOT NULL,
           updated_at TEXT NOT NULL,
@@ -221,9 +222,41 @@ def migrate(conn: sqlite3.Connection) -> None:
           UNIQUE(integration_id, workspace_id, scope, audience)
         );
 
+        CREATE TABLE IF NOT EXISTS feedback_events(
+          id TEXT PRIMARY KEY,
+          chat_id TEXT,
+          briefing_id TEXT,
+          route_id TEXT,
+          workspace_id TEXT,
+          rating TEXT NOT NULL,
+          quality REAL,
+          accepted INTEGER NOT NULL,
+          reason TEXT NOT NULL,
+          note TEXT,
+          tags_json TEXT NOT NULL,
+          expected_ids_json TEXT NOT NULL,
+          actor TEXT NOT NULL DEFAULT 'user',
+          created_at TEXT NOT NULL
+        );
+
         CREATE UNIQUE INDEX IF NOT EXISTS uniq_events_idempotency
         ON events(actor, command_id, idempotency_key)
         WHERE idempotency_key IS NOT NULL;
+
+        CREATE INDEX IF NOT EXISTS idx_chat_messages_chat_created
+        ON chat_messages(chat_id, created_at);
+        CREATE INDEX IF NOT EXISTS idx_handoffs_chat_created
+        ON handoffs(chat_id, created_at);
+        CREATE INDEX IF NOT EXISTS idx_runs_handoff_created
+        ON runs(handoff_id, created_at);
+        CREATE INDEX IF NOT EXISTS idx_events_run_seq
+        ON events(run_id, seq);
+        CREATE INDEX IF NOT EXISTS idx_events_handoff_seq
+        ON events(handoff_id, seq);
+        CREATE INDEX IF NOT EXISTS idx_artifacts_run_created
+        ON artifacts(run_id, created_at);
+        CREATE INDEX IF NOT EXISTS idx_feedback_events_route_created
+        ON feedback_events(route_id, created_at);
         """
     )
     applied = {
@@ -250,6 +283,17 @@ def migrate(conn: sqlite3.Connection) -> None:
         conn.execute(
             "INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)",
             (3, "chat_model_tool_calls", utc_now()),
+        )
+    chat_columns = {
+        row["name"]
+        for row in conn.execute("PRAGMA table_info(chats)").fetchall()
+    }
+    if "session_mode" not in chat_columns:
+        conn.execute("ALTER TABLE chats ADD COLUMN session_mode TEXT NOT NULL DEFAULT 'chat'")
+    if 4 not in applied:
+        conn.execute(
+            "INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)",
+            (4, "pre_frontend_contract_surfaces", utc_now()),
         )
     conn.commit()
 
@@ -342,6 +386,8 @@ def row_to_dict(row: sqlite3.Row | None) -> dict | None:
         "payload_json",
         "request_json",
         "result_json",
+        "tags_json",
+        "expected_ids_json",
     ):
         if key in value:
             value[key[:-5] if key.endswith("_json") else key] = parse_json(value.pop(key), {})

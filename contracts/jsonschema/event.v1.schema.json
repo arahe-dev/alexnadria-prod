@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "alexandria.event.v1",
+  "title": "Alexandria Event",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["seq", "id", "event_type", "actor", "payload", "created_at"],
+  "properties": {
+    "seq": {"type": "integer", "minimum": 1},
+    "id": {"type": "string"},
+    "run_id": {"type": ["string", "null"]},
+    "handoff_id": {"type": ["string", "null"]},
+    "workspace_id": {"type": ["string", "null"]},
+    "event_type": {"type": "string"},
+    "actor": {"type": "string"},
+    "command_id": {"type": ["string", "null"]},
+    "parent_event_id": {"type": ["string", "null"]},
+    "idempotency_key": {"type": ["string", "null"]},
+    "payload": {"type": "object"},
+    "created_at": {"type": "string"}
+  }
+}

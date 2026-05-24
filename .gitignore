@@ -7,6 +7,23 @@ __pycache__/
 *.pyo
 *.log
 
+# Local secrets and machine-specific launchers.
+.env
+.env.*
+!.env.example
+!.env.sample
+*.local.cmd
+*.local.ps1
+
+# Local test/build output.
+.coverage
+coverage/
+htmlcov/
+dist/
+build/
+.mypy_cache/
+.ruff_cache/
+
 # Keep copied source and runtime evidence, but do not archive live operational state.
 archive/**/logs/
 archive/**/pids/

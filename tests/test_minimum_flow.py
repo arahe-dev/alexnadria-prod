@@ -8,6 +8,7 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -74,6 +75,7 @@ class HarnessServerCase(unittest.TestCase):
         self.assertIn("Run run_001", schedule_reply["assistant_message"]["content"])
         self.assertIn("completed", schedule_reply["assistant_message"]["content"])
 
+        self.assertEqual(self.client.get_handoff("hnd_001")["effective_tier"], "dev_agent")
         run = self.client.get_run("run_001")
         self.assertEqual(run["run"]["status"], "completed")
         stdout_events = [event for event in run["events"] if event["event_type"] == "agent.stdout"]
@@ -195,6 +197,7 @@ class HarnessServerCase(unittest.TestCase):
             "approvals",
             "audit_events",
             "audience_grants",
+            "feedback_events",
         }:
             self.assertIn(table, tables)
         versions = {
@@ -204,6 +207,114 @@ class HarnessServerCase(unittest.TestCase):
         self.assertIn(1, versions)
         self.assertIn(2, versions)
         self.assertIn(3, versions)
+        self.assertIn(4, versions)
+        columns = {
+            row["name"]
+            for row in self.app.conn.execute("PRAGMA table_info(chats)").fetchall()
+        }
+        self.assertIn("session_mode", columns)
+
+    def test_pre_frontend_contract_surfaces_quality_feedback_and_scoped_events(self) -> None:
+        chat = self.client.create_chat("pre frontend")
+        chat_id = chat["chat"]["id"]
+        self.assertEqual(chat["chat"]["session_mode"], "chat")
+        mode_reply = self.client.post_message(chat_id, "/mode brief")
+        self.assertIn("Mode set to brief", mode_reply["assistant_message"]["content"])
+
+        briefing = self.client.compile_briefing(workspace_id="workspace_default", task="quality provenance", quality=0.3)
+        quality = briefing["render_policy"]["quality"]
+        self.assertEqual(quality["requested_quality"], 0.3)
+        self.assertIn("docs/admission-quality-spec.md", quality["source_docs"])
+        self.assertIn("docs/quality-slider-stress-test.md", quality["source_docs"])
+
+        assessment = self.client.assess_briefing(briefing_id=briefing["id"])
+        self.assertEqual(assessment["briefing_id"], briefing["id"])
+        self.assertFalse(assessment["complete"])
+        self.assertIn("low_quality_briefing", assessment["reason_codes"])
+
+        wrong = self.client.feedback(briefing_id=briefing["id"], rating="wrong", quality=0.3)
+        self.assertEqual(wrong["rating"], "wrong")
+        self.assertEqual(wrong["accepted"], 0)
+        self.assertIn("wrong_feedback_ignored", wrong["reason"])
+        useful = self.client.feedback(briefing_id=briefing["id"], rating="useful", quality=0.3)
+        self.assertEqual(useful["accepted"], 1)
+
+        handoff = self.client.create_handoff(target="local_command", task="floor context", briefing_id=briefing["id"])
+        self.assertNotEqual(handoff["briefing_id"], briefing["id"])
+        self.assertTrue(handoff["metadata"]["context_quality_floor_applied"])
+        self.assertGreaterEqual(handoff["metadata"]["briefing_quality"]["effective_quality"], 0.7)
+
+        model_text = self.client.post_message(chat_id, "/model fake")
+        self.assertNotIn("usage: /mode", model_text["assistant_message"]["content"])
+
+        backup_dir = self.data / "backups"
+        backed_up = subprocess.run(
+            [sys.executable, "-m", "alexandria_harness", "harness", "backup", "--out-dir", str(backup_dir)],
+            cwd=self.root,
+            env=self._cli_env(),
+            text=True,
+            capture_output=True,
+            timeout=20,
+        )
+        self.assertEqual(backed_up.returncode, 0, backed_up.stderr)
+        self.assertTrue(Path(backed_up.stdout.strip()).exists())
+        self.assertTrue(list(backup_dir.glob("harness.sqlite3.*.bak")))
+        self.assertTrue(list(backup_dir.glob("artifact-manifest.*.jsonl")))
+
+        export_path = self.data / "harness-export.jsonl"
+        exported = subprocess.run(
+            [sys.executable, "-m", "alexandria_harness", "harness", "export-state", "--out", str(export_path)],
+            cwd=self.root,
+            env=self._cli_env(),
+            text=True,
+            capture_output=True,
+            timeout=20,
+        )
+        self.assertEqual(exported.returncode, 0, exported.stderr)
+        self.assertTrue(export_path.exists())
+        self.assertIn('"table": "feedback_events"', export_path.read_text(encoding="utf-8"))
+
+        commands = self.client.commands(chat_id)
+        command_ids = {item["id"] for item in commands["commands"]}
+        self.assertIn("/brief", command_ids)
+        self.assertIn("/mode", command_ids)
+
+        view = self.client.get_chat_view(chat_id)
+        self.assertEqual(view["mode"], "brief")
+        self.assertIn("available_commands", view)
+        self.assertIn("recent_events", view)
+
+        other = self.client.create_chat("other chat")
+        other_id = other["chat"]["id"]
+        self.client.post_message(other_id, "/status")
+        scoped_text = self._read_stream(query=f"once=1&chat_id={chat_id}")
+        self.assertIn(f'"chat_id": "{chat_id}"', scoped_text)
+        self.assertNotIn(f'"chat_id": "{other_id}"', scoped_text)
+
+    def test_api_reports_bad_client_inputs_as_400(self) -> None:
+        bad_json = urllib.request.Request(
+            f"{self.base_url}/api/chats",
+            data=b"{not json",
+            method="POST",
+            headers={"Content-Type": "application/json"},
+        )
+        with self.assertRaises(urllib.error.HTTPError) as raised_json:
+            urllib.request.urlopen(bad_json, timeout=5)
+        self.assertEqual(raised_json.exception.code, 400)
+        json_body = json.loads(raised_json.exception.read().decode("utf-8"))
+        self.assertIn("invalid JSON body", json_body["error"])
+
+        for path, expected in {
+            "/api/approvals?limit=nope": "limit must be an integer",
+            "/api/audit?limit=0": "limit must be >= 1",
+            "/api/events/stream?after=abc&once=1": "after must be an integer",
+        }.items():
+            with self.subTest(path=path):
+                with self.assertRaises(urllib.error.HTTPError) as raised:
+                    urllib.request.urlopen(f"{self.base_url}{path}", timeout=5)
+                self.assertEqual(raised.exception.code, 400)
+                body = json.loads(raised.exception.read().decode("utf-8"))
+                self.assertIn(expected, body["error"])
 
     def test_custom_openai_compatible_provider_drives_micro_chat_and_cli(self) -> None:
         fake = FakeOpenAIServer()
@@ -636,8 +747,8 @@ class HarnessServerCase(unittest.TestCase):
         env["ALEXANDRIA_CORE_URL"] = "fixture://local"
         return env
 
-    def _read_stream(self, last_event_id: int | None = None) -> str:
-        request = urllib.request.Request(f"{self.base_url}/api/events/stream?once=1")
+    def _read_stream(self, last_event_id: int | None = None, query: str = "once=1") -> str:
+        request = urllib.request.Request(f"{self.base_url}/api/events/stream?{query}")
         if last_event_id is not None:
             request.add_header("Last-Event-ID", str(last_event_id))
         with urllib.request.urlopen(request, timeout=5) as response:

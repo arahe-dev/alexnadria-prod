@@ -40,6 +40,15 @@ class ApiError(Exception):
         self.message = message
 
 
+QUALITY_SOURCE_DOCS = [
+    "docs/admission-quality-spec.md",
+    "docs/quality-slider-stress-test.md",
+]
+HANDOFF_QUALITY_FLOOR = 0.7
+WRONG_FEEDBACK_MIN_QUALITY = 0.5
+SESSION_MODES = {"chat", "brief", "build"}
+
+
 class EventBus:
     def __init__(self) -> None:
         self.condition = threading.Condition()
@@ -165,6 +174,99 @@ class HarnessApp:
             "runs": runs,
             "tool_calls": tool_calls,
         }
+
+    def get_chat_view(self, chat_id: str) -> dict:
+        chat_state = self.get_chat(chat_id)
+        chat = chat_state["chat"]
+        run_ids = [item["id"] for item in chat_state.get("runs", [])]
+        artifacts: list[dict] = []
+        if run_ids:
+            placeholders = ",".join("?" for _ in run_ids)
+            artifacts = rows_to_dicts(
+                self.conn.execute(
+                    f"SELECT * FROM artifacts WHERE run_id IN ({placeholders}) ORDER BY created_at",
+                    tuple(run_ids),
+                ).fetchall()
+            )
+        for handoff in chat_state.get("chatgpt_handoffs", []):
+            artifact = row_to_dict(
+                self.conn.execute(
+                    "SELECT * FROM artifacts WHERE kind = 'chatgpt_prompt' AND metadata_json LIKE ? ORDER BY created_at DESC LIMIT 1",
+                    (f"%{handoff['id']}%",),
+                ).fetchone()
+            )
+            if artifact:
+                artifacts.append(artifact)
+        pending_approvals = [
+            approval
+            for approval in self.list_approvals(status="pending", limit=100).get("approvals", [])
+            if not approval.get("request", {}).get("handoff_id")
+            or approval.get("request", {}).get("handoff_id") in {item["id"] for item in chat_state.get("handoffs", [])}
+        ]
+        recent_events = self._events_for_chat(chat_id, limit=50)
+        active_run = next((run for run in reversed(chat_state.get("runs", [])) if run.get("status") in {"queued", "running", "stopping"}), None)
+        latest_briefing = (chat_state.get("briefings") or [None])[-1]
+        return {
+            **chat_state,
+            "mode": chat.get("session_mode") or "chat",
+            "active_run": active_run,
+            "latest_briefing": latest_briefing,
+            "pending_approvals": pending_approvals,
+            "recent_events": recent_events,
+            "artifacts": artifacts,
+            "available_commands": self.list_commands(chat_id).get("commands", []),
+        }
+
+    def list_commands(self, chat_id: str | None = None) -> dict:
+        chat = None
+        mode = "chat"
+        if chat_id:
+            chat = self.get_chat(chat_id)["chat"]
+            mode = chat.get("session_mode") or "chat"
+        command_specs = [
+            ("/brief", "Compile briefing", "Build an Alexandria briefing for a task.", "context", ["chat", "brief", "build"]),
+            ("/proof", "Inspect proof", "Show the latest or specified route proof summary.", "context", ["chat", "brief", "build"]),
+            ("/runs", "List runs", "List recent specialist runs.", "runs", ["chat", "brief", "build"]),
+            ("/tools", "List tool calls", "Show recent model tool calls for this chat.", "tools", ["chat", "brief", "build"]),
+            ("/approve", "Approvals", "List or approve pending approval requests.", "approvals", ["chat", "brief", "build"]),
+            ("/handoff", "Create handoff", "Prepare a specialist or local handoff.", "handoffs", ["build"]),
+            ("/handoff chatgpt", "Create ChatGPT handoff", "Create a copy/open prompt artifact for ChatGPT.", "handoffs", ["brief", "build"]),
+            ("/schedule", "Schedule handoff", "Launch an approved handoff as a run.", "runs", ["build"]),
+            ("/agent", "Select agent", "Set default @micro, @reviewer, or @specialist routing.", "chat", ["chat", "brief", "build"]),
+            ("/workspace", "Select workspace", "Switch this chat to a workspace.", "chat", ["chat", "brief", "build"]),
+            ("/mode", "Set mode", "Set session mode: chat, brief, or build.", "chat", ["chat", "brief", "build"]),
+            ("/status", "Status", "Show daemon/core status.", "system", ["chat", "brief", "build"]),
+        ]
+        commands = []
+        for command_id, label, description, category, modes in command_specs:
+            enabled = mode in modes or command_id in {"/mode", "/status"}
+            commands.append(
+                {
+                    "id": command_id,
+                    "label": label,
+                    "description": description,
+                    "category": category,
+                    "enabled": enabled,
+                    "disabled_reason": None if enabled else f"requires mode: {'|'.join(modes)}",
+                    "modes": modes,
+                    "current_mode": mode,
+                    "arguments_schema": {"type": "string"},
+                    "preview_effect": description,
+                }
+            )
+        return {"chat_id": chat_id, "mode": mode, "commands": commands}
+
+    def _events_for_chat(self, chat_id: str, limit: int = 50) -> list[dict]:
+        scope = build_event_scope(self, chat_id=chat_id)
+        rows = self.conn.execute("SELECT * FROM events ORDER BY seq DESC LIMIT ?", (max(limit * 5, limit),)).fetchall()
+        events = []
+        for row in rows:
+            item = row_to_dict(row)
+            if event_matches_scope(item, scope):
+                events.append(item)
+            if len(events) >= limit:
+                break
+        return list(reversed(events))
 
     def post_message(self, chat_id: str, body: dict) -> dict:
         content = (body.get("content") or "").strip().lstrip("\ufeff")
@@ -305,6 +407,18 @@ class HarnessApp:
                         f"{item['id']} {item['status']} {item['tool_name']}"
                         for item in reversed(tool_calls)
                     )
+                assistant = insert_chat_message(self.conn, chat_id=chat_id, role="assistant", actor="@alexandria", content=reply)
+            elif content == "/mode" or content.startswith("/mode "):
+                session_mode = content.removeprefix("/mode").strip()
+                if not session_mode:
+                    reply = f"Current mode: {chat.get('session_mode') or 'chat'}. Set with /mode chat|brief|build."
+                else:
+                    if session_mode not in SESSION_MODES:
+                        raise ApiError(400, "usage: /mode chat|brief|build")
+                    self.conn.execute("UPDATE chats SET session_mode = ?, updated_at = ? WHERE id = ?", (session_mode, utc_now(), chat_id))
+                    append_event(self.conn, "chat.mode.changed", {"chat_id": chat_id, "session_mode": session_mode}, workspace_id=chat["workspace_id"])
+                    append_audit(self.conn, "chat.mode.changed", {"chat_id": chat_id, "session_mode": session_mode})
+                    reply = f"Mode set to {session_mode}."
                 assistant = insert_chat_message(self.conn, chat_id=chat_id, role="assistant", actor="@alexandria", content=reply)
             elif content.startswith("/agent"):
                 agent = content.removeprefix("/agent").strip().lstrip("@")
@@ -619,6 +733,69 @@ class HarnessApp:
                     "additionalProperties": False,
                 },
             },
+            {
+                "name": "alexandria_compile_briefing",
+                "description": "Compile an Alexandria briefing for a task and return the briefing id, route id, and agent markdown.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "task": {"type": "string"},
+                        "audience": {"type": "string", "enum": ["local_agent"]},
+                    },
+                    "required": ["task"],
+                    "additionalProperties": False,
+                },
+            },
+            {
+                "name": "alexandria_get_briefing",
+                "description": "Fetch a previously compiled Alexandria briefing by briefing_id.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {"briefing_id": {"type": "string"}},
+                    "required": ["briefing_id"],
+                    "additionalProperties": False,
+                },
+            },
+            {
+                "name": "alexandria_list_workspaces",
+                "description": "List configured Alexandria workspaces.",
+                "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
+            },
+            {
+                "name": "alexandria_list_integrations",
+                "description": "List configured Alexandria model and specialist integrations.",
+                "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
+            },
+            {
+                "name": "alexandria_list_runs",
+                "description": "List recent Alexandria specialist runs and their statuses.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 25}},
+                    "additionalProperties": False,
+                },
+            },
+            {
+                "name": "alexandria_list_handoffs",
+                "description": "List recent Alexandria handoffs and their statuses.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 25}},
+                    "additionalProperties": False,
+                },
+            },
+            {
+                "name": "alexandria_list_approvals",
+                "description": "List Alexandria approval requests, optionally filtered by status.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "status": {"type": "string", "enum": ["pending", "approved", "rejected"]},
+                        "limit": {"type": "integer", "minimum": 1, "maximum": 25},
+                    },
+                    "additionalProperties": False,
+                },
+            },
         ]
 
     def _execute_alexandria_tool(self, chat: dict, chat_id: str, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
@@ -639,7 +816,7 @@ class HarnessApp:
             workspace_id=chat["workspace_id"],
         )
         try:
-            result = self._run_alexandria_tool(chat, name, args)
+            result = self._run_alexandria_tool(chat, chat_id, name, args)
             status = "completed"
         except Exception as exc:  # noqa: BLE001 - tool failures are returned to the model and persisted
             result = {"ok": False, "error": str(exc)}
@@ -670,7 +847,7 @@ class HarnessApp:
         )
         return {"tool_call_id": tool_call_id, "status": status, **result}
 
-    def _run_alexandria_tool(self, chat: dict, name: str, args: dict[str, Any]) -> dict[str, Any]:
+    def _run_alexandria_tool(self, chat: dict, chat_id: str, name: str, args: dict[str, Any]) -> dict[str, Any]:
         if name == "alexandria_status":
             return self.core.health()
         if name == "alexandria_search_memories":
@@ -708,6 +885,52 @@ class HarnessApp:
             if not route_id:
                 raise ApiError(400, "alexandria_get_proof requires route_id")
             return self.get_proof(route_id)
+        if name == "alexandria_compile_briefing":
+            task = str(args.get("task") or "").strip()
+            if not task:
+                raise ApiError(400, "alexandria_compile_briefing requires task")
+            briefing = self.compile_briefing(
+                {
+                    "chat_id": chat_id,
+                    "workspace_id": chat.get("workspace_id") or "workspace_default",
+                    "task": task,
+                    "audience": args.get("audience") or chat.get("audience") or "local_agent",
+                }
+            )
+            return {
+                "briefing_id": briefing["id"],
+                "route_id": briefing.get("route_id"),
+                "agent_markdown": briefing.get("agent_markdown"),
+                "briefing": briefing.get("briefing"),
+            }
+        if name == "alexandria_get_briefing":
+            briefing_id = str(args.get("briefing_id") or "").strip()
+            if not briefing_id:
+                raise ApiError(400, "alexandria_get_briefing requires briefing_id")
+            return self.get_briefing(briefing_id)
+        if name == "alexandria_list_workspaces":
+            return {"workspaces": rows_to_dicts(self.conn.execute("SELECT * FROM workspaces ORDER BY name").fetchall())}
+        if name == "alexandria_list_integrations":
+            return {"integrations": rows_to_dicts(self.conn.execute("SELECT * FROM integrations ORDER BY role, id").fetchall())}
+        if name == "alexandria_list_runs":
+            limit = self._bounded_int(args.get("limit"), default=10, minimum=1, maximum=25)
+            return {"runs": rows_to_dicts(self.conn.execute("SELECT * FROM runs ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall())}
+        if name == "alexandria_list_handoffs":
+            limit = self._bounded_int(args.get("limit"), default=10, minimum=1, maximum=25)
+            return {"handoffs": rows_to_dicts(self.conn.execute("SELECT * FROM handoffs ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall())}
+        if name == "alexandria_list_approvals":
+            limit = self._bounded_int(args.get("limit"), default=10, minimum=1, maximum=25)
+            status = str(args.get("status") or "").strip()
+            if status:
+                return {
+                    "approvals": rows_to_dicts(
+                        self.conn.execute(
+                            "SELECT * FROM approvals WHERE status = ? ORDER BY created_at DESC LIMIT ?",
+                            (status, limit),
+                        ).fetchall()
+                    )
+                }
+            return {"approvals": rows_to_dicts(self.conn.execute("SELECT * FROM approvals ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall())}
         raise ApiError(400, f"unsupported Alexandria tool: {name}")
 
     def _tool_result_summary(self, name: str, result: dict[str, Any]) -> dict[str, Any]:
@@ -720,6 +943,18 @@ class HarnessApp:
             return {"route_id": result.get("route_id"), "selected_ids": result.get("selected_ids"), "decision": result.get("decision")}
         if name == "alexandria_get_proof":
             return {"route_id": result.get("route_id"), "decision": result.get("decision") or result.get("route_proof", {}).get("decision")}
+        if name in {"alexandria_compile_briefing", "alexandria_get_briefing"}:
+            return {"briefing_id": result.get("briefing_id") or result.get("id"), "route_id": result.get("route_id")}
+        if name == "alexandria_list_workspaces":
+            return {"count": len(result.get("workspaces") or [])}
+        if name == "alexandria_list_integrations":
+            return {"count": len(result.get("integrations") or [])}
+        if name == "alexandria_list_runs":
+            return {"count": len(result.get("runs") or [])}
+        if name == "alexandria_list_handoffs":
+            return {"count": len(result.get("handoffs") or [])}
+        if name == "alexandria_list_approvals":
+            return {"count": len(result.get("approvals") or [])}
         return {"ok": result.get("ok", True)}
 
     @staticmethod
@@ -820,6 +1055,7 @@ class HarnessApp:
         if audience != "local_agent":
             raise ApiError(400, "external audience briefing export is not implemented; local_agent only")
         strategy = body.get("strategy") or "helper-lazy"
+        quality_metadata = quality_metadata_from_body(body, source=body.get("quality_source") or "request")
         briefing_id = next_id(self.conn, "briefings", "brf")
         packet_response = self.core.packet(task, strategy=strategy, audience=audience)
         briefing, markdown = render_briefing(
@@ -828,6 +1064,7 @@ class HarnessApp:
             audience=audience,
             strategy=strategy,
             packet_response=packet_response,
+            quality_metadata=quality_metadata,
         )
         route_id = briefing["route_id"]
         created_at = utc_now()
@@ -871,6 +1108,120 @@ class HarnessApp:
     def get_proof(self, route_id: str) -> dict:
         return self.core.proof(route_id)
 
+    def assess_briefing(self, body: dict) -> dict:
+        briefing_id = body.get("briefing_id")
+        route_id = body.get("route_id")
+        briefing = self.get_briefing(briefing_id) if briefing_id else None
+        if not route_id and briefing:
+            route_id = briefing.get("route_id")
+        reasons: list[str] = []
+        admitted_count = 0
+        rejected_count = 0
+        quality = None
+        tiers_active: list[str] = []
+        corpus_size = None
+        if briefing:
+            briefing_json = briefing.get("briefing") or {}
+            sections = briefing_json.get("sections") or {}
+            admitted_count = len((sections.get("admitted") or {}).get("items") or [])
+            rejected_count = len((sections.get("rejected") or {}).get("items") or [])
+            quality_info = briefing_json.get("quality") or (briefing.get("render_policy") or {}).get("quality") or {}
+            quality = quality_info.get("effective_quality") or quality_info.get("requested_quality")
+            packet = (briefing_json.get("packet_response") or {}).get("packet") or {}
+            tiers_active = packet.get("tiers_active") or (briefing_json.get("packet_response") or {}).get("tiers_active") or []
+            corpus_size = packet.get("corpus_size") or (briefing_json.get("packet_response") or {}).get("corpus_size")
+        else:
+            reasons.append("assessment_limited_by_missing_briefing")
+        if admitted_count == 0:
+            reasons.append("no_admitted_evidence")
+        if quality is not None and quality < 0.5:
+            reasons.append("low_quality_briefing")
+        if not tiers_active:
+            reasons.append("assessment_limited_by_core_contract")
+        complete = admitted_count > 0 and "low_quality_briefing" not in reasons
+        recommend_quality = 0.7 if not complete else quality
+        return {
+            "route_id": route_id,
+            "briefing_id": briefing_id,
+            "complete": complete,
+            "recommend_quality": recommend_quality,
+            "reason_codes": reasons,
+            "candidate_pool_size": admitted_count + rejected_count,
+            "admitted_count": admitted_count,
+            "rejected_count": rejected_count,
+            "overflowed_count": 0,
+            "masked_count": 0,
+            "tiers_active": tiers_active,
+            "tiers_available": tiers_active,
+            "corpus_size": corpus_size,
+            "confidence": "limited" if "assessment_limited_by_core_contract" in reasons else "medium",
+        }
+
+    def record_feedback(self, body: dict) -> dict:
+        rating = str(body.get("rating") or "").strip().lower()
+        if rating not in {"useful", "wrong", "skip"}:
+            raise ApiError(400, "rating must be useful, wrong, or skip")
+        briefing_id = body.get("briefing_id")
+        route_id = body.get("route_id")
+        briefing = self.get_briefing(briefing_id) if briefing_id else None
+        if not route_id and briefing:
+            route_id = briefing.get("route_id")
+        if not route_id and not briefing_id:
+            raise ApiError(400, "route_id or briefing_id is required")
+        quality = parse_optional_quality(body.get("quality")) if body.get("quality") is not None else None
+        if quality is None and briefing:
+            quality_info = (briefing.get("briefing") or {}).get("quality") or (briefing.get("render_policy") or {}).get("quality") or {}
+            quality = quality_info.get("effective_quality") or quality_info.get("requested_quality")
+        accepted = rating != "skip"
+        reason = "accepted"
+        if rating == "skip":
+            reason = "skipped"
+        elif rating == "wrong" and quality is not None and quality < WRONG_FEEDBACK_MIN_QUALITY:
+            accepted = False
+            reason = f"wrong_feedback_ignored_below_quality_{WRONG_FEEDBACK_MIN_QUALITY}"
+        feedback_id = next_id(self.conn, "feedback_events", "fbk")
+        workspace_id = body.get("workspace_id") or (briefing or {}).get("workspace_id")
+        chat_id = body.get("chat_id")
+        now = utc_now()
+        self.conn.execute(
+            """
+            INSERT INTO feedback_events(
+              id, chat_id, briefing_id, route_id, workspace_id, rating, quality,
+              accepted, reason, note, tags_json, expected_ids_json, actor, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                feedback_id,
+                chat_id,
+                briefing_id,
+                route_id,
+                workspace_id,
+                rating,
+                quality,
+                1 if accepted else 0,
+                reason,
+                body.get("note"),
+                compact_json(body.get("tags") or []),
+                compact_json(body.get("expected_ids") or []),
+                body.get("actor") or "user",
+                now,
+            ),
+        )
+        append_event(
+            self.conn,
+            "feedback.recorded",
+            {"feedback_id": feedback_id, "briefing_id": briefing_id, "route_id": route_id, "rating": rating, "accepted": accepted, "reason": reason},
+            workspace_id=workspace_id,
+        )
+        append_audit(
+            self.conn,
+            "feedback.recorded",
+            {"feedback_id": feedback_id, "briefing_id": briefing_id, "route_id": route_id, "rating": rating, "accepted": accepted, "reason": reason},
+            actor=body.get("actor") or "user",
+        )
+        self.conn.commit()
+        return row_to_dict(self.conn.execute("SELECT * FROM feedback_events WHERE id = ?", (feedback_id,)).fetchone())
+
     def create_handoff(self, body: dict) -> dict:
         workspace_id = body.get("workspace_id") or self.state.get("default_workspace_id") or "workspace_default"
         target = body.get("target") or body.get("target_integration_id") or "local_command"
@@ -884,13 +1235,46 @@ class HarnessApp:
             raise ApiError(400, "task is required")
         briefing_id = body.get("briefing_id")
         briefing = self.get_briefing(briefing_id) if briefing_id else None
+        quality_floor_applied = False
+        requested_quality = parse_optional_quality(body.get("quality")) if body.get("quality") is not None else None
+        is_execution_handoff = integration.get("role") == "specialist" or integration.get("kind") in {"local_command", "opencode_go", "codex_go", "pi", "codex"}
         if not briefing:
-            briefing = self.compile_briefing({"workspace_id": workspace_id, "task": task, "target_integration_id": target})
+            compile_body = {"workspace_id": workspace_id, "task": task, "target_integration_id": target}
+            if is_execution_handoff:
+                effective_quality = requested_quality if requested_quality is not None else HANDOFF_QUALITY_FLOOR
+                if effective_quality < HANDOFF_QUALITY_FLOOR:
+                    effective_quality = HANDOFF_QUALITY_FLOOR
+                quality_floor_applied = requested_quality is None or effective_quality != requested_quality
+                compile_body["quality"] = effective_quality
+                compile_body["quality_source"] = "handoff_floor" if quality_floor_applied else "handoff_request"
+            elif requested_quality is not None:
+                compile_body["quality"] = requested_quality
+            briefing = self.compile_briefing(compile_body)
             briefing_id = briefing["id"]
+        elif is_execution_handoff:
+            current_quality = briefing_effective_quality(briefing)
+            if current_quality is not None and current_quality < HANDOFF_QUALITY_FLOOR:
+                briefing = self.compile_briefing(
+                    {
+                        "workspace_id": workspace_id,
+                        "task": task,
+                        "target_integration_id": target,
+                        "quality": HANDOFF_QUALITY_FLOOR,
+                        "quality_source": "handoff_floor",
+                    }
+                )
+                briefing_id = briefing["id"]
+                quality_floor_applied = True
         handoff_id = next_id(self.conn, "handoffs", "hnd")
         handoff_markdown = build_handoff_markdown(handoff_id, task, briefing, integration)
         now = utc_now()
         requested_tier = body.get("requested_tier") or integration.get("default_tier") or "dev_agent"
+        metadata = {
+            "context_quality_floor": HANDOFF_QUALITY_FLOOR,
+            "context_quality_floor_applied": quality_floor_applied,
+            "requested_quality": requested_quality,
+            "briefing_quality": (briefing.get("render_policy") or {}).get("quality") or (briefing.get("briefing") or {}).get("quality") or {},
+        }
         self.conn.execute(
             """
             INSERT INTO handoffs(
@@ -907,7 +1291,7 @@ class HarnessApp:
                 task,
                 handoff_markdown,
                 requested_tier,
-                compact_json({}),
+                compact_json(metadata),
                 now,
             ),
         )
@@ -1797,14 +2181,22 @@ def make_handler(app: HarnessApp):
                     self._send_json(200, result)
             except ApiError as exc:
                 self._send_json(exc.status, {"error": exc.message})
+            except json.JSONDecodeError as exc:
+                self._send_json(400, {"error": f"invalid JSON body: {exc.msg}"})
             except Exception as exc:  # noqa: BLE001 - API reports failures as JSON
                 self._send_json(500, {"error": str(exc)})
 
         def _read_body(self) -> dict:
-            length = int(self.headers.get("Content-Length") or "0")
+            try:
+                length = int(self.headers.get("Content-Length") or "0")
+            except ValueError as exc:
+                raise ApiError(400, "Content-Length must be an integer") from exc
             if length == 0:
                 return {}
-            raw = self.rfile.read(length).decode("utf-8")
+            try:
+                raw = self.rfile.read(length).decode("utf-8")
+            except UnicodeDecodeError as exc:
+                raise ApiError(400, "request body must be UTF-8") from exc
             if not raw:
                 return {}
             return json.loads(raw)
@@ -1831,11 +2223,93 @@ def make_handler(app: HarnessApp):
 _SENT = object()
 
 
+def parse_int_param(name: str, value: Any, *, minimum: int | None = None, maximum: int | None = None) -> int:
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError) as exc:
+        raise ApiError(400, f"{name} must be an integer") from exc
+    if minimum is not None and parsed < minimum:
+        raise ApiError(400, f"{name} must be >= {minimum}")
+    if maximum is not None and parsed > maximum:
+        raise ApiError(400, f"{name} must be <= {maximum}")
+    return parsed
+
+
+def parse_float_param(name: str, value: Any, *, minimum: float | None = None, maximum: float | None = None) -> float:
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ApiError(400, f"{name} must be a number") from exc
+    if parsed != parsed:
+        raise ApiError(400, f"{name} must be a number")
+    if minimum is not None and parsed < minimum:
+        raise ApiError(400, f"{name} must be >= {minimum}")
+    if maximum is not None and parsed > maximum:
+        raise ApiError(400, f"{name} must be <= {maximum}")
+    return parsed
+
+
+def parse_optional_quality(value: Any) -> float:
+    return parse_float_param("quality", value, minimum=0.0, maximum=1.0)
+
+
+def quality_metadata_from_body(body: dict, *, source: str = "request") -> dict:
+    requested = parse_optional_quality(body.get("quality")) if body.get("quality") is not None else None
+    return {
+        "requested_quality": requested,
+        "effective_quality": requested,
+        "quality_source": source if requested is not None else "existing_core_default",
+        "core_support": "metadata_only_until_core_contract_supports_quality",
+        "wrong_feedback_min_quality": WRONG_FEEDBACK_MIN_QUALITY,
+        "source_docs": QUALITY_SOURCE_DOCS,
+    }
+
+
+def briefing_effective_quality(briefing: dict) -> float | None:
+    quality_info = (briefing.get("briefing") or {}).get("quality") or (briefing.get("render_policy") or {}).get("quality") or {}
+    value = quality_info.get("effective_quality")
+    if value is None:
+        value = quality_info.get("requested_quality")
+    return float(value) if value is not None else None
+
+
+def build_event_scope(app: HarnessApp, *, chat_id: str | None = None, run_id: str | None = None, handoff_id: str | None = None) -> dict:
+    scope = {"chat_id": chat_id, "run_id": run_id, "handoff_id": handoff_id, "run_ids": set(), "handoff_ids": set()}
+    if chat_id:
+        chat = app.get_chat(chat_id)
+        scope["run_ids"] = {item["id"] for item in chat.get("runs", [])}
+        scope["handoff_ids"] = {item["id"] for item in chat.get("handoffs", [])}
+    return scope
+
+
+def event_matches_scope(item: dict, scope: dict) -> bool:
+    payload = item.get("payload") or {}
+    chat_id = scope.get("chat_id")
+    run_id = scope.get("run_id")
+    handoff_id = scope.get("handoff_id")
+    if run_id and item.get("run_id") != run_id and payload.get("run_id") != run_id:
+        return False
+    if handoff_id and item.get("handoff_id") != handoff_id and payload.get("handoff_id") != handoff_id:
+        return False
+    if chat_id:
+        if payload.get("chat_id") == chat_id:
+            return True
+        if item.get("run_id") and item.get("run_id") in scope.get("run_ids", set()):
+            return True
+        if item.get("handoff_id") and item.get("handoff_id") in scope.get("handoff_ids", set()):
+            return True
+        return False
+    return True
+
+
 def route_request(app: HarnessApp, method: str, path: str, query: dict, body: dict, handler) -> Any:
     if method == "GET" and path == "/health":
         return app.health()
     if method == "GET" and path == "/api/bootstrap":
         return app.bootstrap()
+    if method == "GET" and path == "/api/commands":
+        chat_id = (query.get("chat_id") or [None])[0]
+        return app.list_commands(chat_id)
     if method == "GET" and path == "/api/chats":
         return {"chats": rows_to_dicts(app.conn.execute("SELECT * FROM chats ORDER BY updated_at DESC").fetchall())}
     if method == "POST" and path == "/api/chats":
@@ -1871,12 +2345,22 @@ def route_request(app: HarnessApp, method: str, path: str, query: dict, body: di
         body["chat_id"] = chat_id
         body.setdefault("workspace_id", chat["workspace_id"])
         return app.create_handoff(body)
+    if method == "GET" and path.startswith("/api/chats/") and path.endswith("/view"):
+        chat_id = path.split("/")[3]
+        return app.get_chat_view(chat_id)
     if method == "GET" and path.startswith("/api/chats/"):
         return app.get_chat(path.rsplit("/", 1)[-1])
     if method == "POST" and path == "/api/briefings/compile":
         return app.compile_briefing(body)
+    if method == "POST" and path == "/api/briefings/assess":
+        return app.assess_briefing(body)
+    if method == "GET" and path.startswith("/api/briefings/") and path.endswith("/assessment"):
+        briefing_id = path.split("/")[3]
+        return app.assess_briefing({"briefing_id": briefing_id})
     if method == "GET" and path.startswith("/api/briefings/"):
         return app.get_briefing(path.rsplit("/", 1)[-1])
+    if method == "POST" and path == "/api/feedback":
+        return app.record_feedback(body)
     if method == "GET" and path.startswith("/api/proofs/"):
         return app.get_proof(path.rsplit("/", 1)[-1])
     if method == "POST" and path == "/api/handoffs/chatgpt":
@@ -1925,7 +2409,7 @@ def route_request(app: HarnessApp, method: str, path: str, query: dict, body: di
         return {"runs": rows_to_dicts(app.conn.execute("SELECT * FROM runs ORDER BY created_at DESC").fetchall())}
     if method == "GET" and path == "/api/approvals":
         status = (query.get("status") or [None])[0]
-        limit = int((query.get("limit") or ["100"])[0])
+        limit = parse_int_param("limit", (query.get("limit") or ["100"])[0], minimum=1, maximum=500)
         return app.list_approvals(status=status, limit=limit)
     if method == "POST" and path.startswith("/api/approvals/") and path.endswith("/approve"):
         approval_id = path.split("/")[3]
@@ -1937,7 +2421,8 @@ def route_request(app: HarnessApp, method: str, path: str, query: dict, body: di
         send_sse(app, handler, query)
         return _SENT
     if method == "GET" and path == "/api/audit":
-        return app.list_audit(int((query.get("limit") or ["100"])[0]))
+        limit = parse_int_param("limit", (query.get("limit") or ["100"])[0], minimum=1, maximum=1000)
+        return app.list_audit(limit)
     if method == "GET" and path.startswith("/api/artifacts/"):
         return app.get_artifact(path.rsplit("/", 1)[-1])
     if method == "GET" and path == "/api/workspaces":
@@ -2008,9 +2493,19 @@ def send_chat_stream(app: HarnessApp, handler, chat_id: str, body: dict) -> None
 
 def send_sse(app: HarnessApp, handler, query: dict) -> None:
     last_event_id = handler.headers.get("Last-Event-ID")
-    after = int((query.get("after") or [last_event_id or "0"])[0])
+    after_value = (query.get("after") or query.get("since") or [last_event_id or "0"])[0]
+    after = parse_int_param("after", after_value, minimum=0)
     once = str((query.get("once") or ["0"])[0]).lower() in {"1", "true", "yes"}
-    heartbeat_sec = float((query.get("heartbeat") or ["10"])[0])
+    heartbeat_sec = parse_float_param("heartbeat", (query.get("heartbeat") or ["10"])[0], minimum=0.1, maximum=60.0)
+    chat_id_filter = (query.get("chat_id") or [None])[0]
+    run_id_filter = (query.get("run_id") or [None])[0]
+    handoff_id_filter = (query.get("handoff_id") or [None])[0]
+    scope = build_event_scope(
+        app,
+        chat_id=chat_id_filter,
+        run_id=run_id_filter,
+        handoff_id=handoff_id_filter,
+    )
     handler.close_connection = True
     handler.send_response(200)
     handler.send_header("Content-Type", "text/event-stream; charset=utf-8")
@@ -2023,8 +2518,13 @@ def send_sse(app: HarnessApp, handler, query: dict) -> None:
         with app.lock:
             rows = app.conn.execute("SELECT * FROM events WHERE seq > ? ORDER BY seq", (last_seq,)).fetchall()
         if rows:
+            if chat_id_filter:
+                scope = build_event_scope(app, chat_id=chat_id_filter, run_id=run_id_filter, handoff_id=handoff_id_filter)
             for row in rows:
                 item = row_to_dict(row)
+                last_seq = row["seq"]
+                if not event_matches_scope(item, scope):
+                    continue
                 payload = (
                     f"id: {row['seq']}\n"
                     f"event: {row['event_type']}\n"
@@ -2035,7 +2535,6 @@ def send_sse(app: HarnessApp, handler, query: dict) -> None:
                     handler.wfile.flush()
                 except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
                     return
-                last_seq = row["seq"]
             if once:
                 return
             continue

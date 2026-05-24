@@ -3,9 +3,12 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
+import sqlite3
 import subprocess
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -65,7 +68,11 @@ def main(argv: list[str] | None = None) -> int:
     if command == "integration":
         return cmd_integration(args)
     if command == "briefing":
-        return cmd_briefing(args)
+        return cmd_briefing(args, mode=args.mode)
+    if command == "chat":
+        return cmd_chat(args, mode=args.mode)
+    if command == "feedback":
+        return cmd_feedback(args, mode=args.mode)
     if command == "proof":
         return cmd_proof(args.route_id, mode=args.mode)
     if command == "handoff":
@@ -114,6 +121,10 @@ def build_parser() -> argparse.ArgumentParser:
     harness_sub.add_parser("start")
     harness_sub.add_parser("stop")
     harness_sub.add_parser("status")
+    h_export = harness_sub.add_parser("export-state")
+    h_export.add_argument("--out", required=True)
+    h_backup = harness_sub.add_parser("backup")
+    h_backup.add_argument("--out-dir")
 
     workspace = sub.add_parser("workspace")
     workspace_sub = workspace.add_subparsers(dest="workspace_command", required=True)
@@ -171,8 +182,30 @@ def build_parser() -> argparse.ArgumentParser:
     b_compile.add_argument("--workspace", default="workspace_default")
     b_compile.add_argument("--task", required=True)
     b_compile.add_argument("--audience", default="local_agent")
+    b_compile.add_argument("--quality", type=float)
     b_inspect = briefing_sub.add_parser("inspect")
     b_inspect.add_argument("briefing_id")
+    b_assess = briefing_sub.add_parser("assess")
+    b_assess.add_argument("--briefing")
+    b_assess.add_argument("--route-id")
+
+    chat_cmd = sub.add_parser("chat")
+    chat_sub = chat_cmd.add_subparsers(dest="chat_command", required=True)
+    chat_view = chat_sub.add_parser("view")
+    chat_view.add_argument("chat_id")
+    chat_commands = chat_sub.add_parser("commands")
+    chat_commands.add_argument("chat_id", nargs="?")
+
+    feedback = sub.add_parser("feedback")
+    feedback_sub = feedback.add_subparsers(dest="feedback_command", required=True)
+    feedback_record = feedback_sub.add_parser("record")
+    feedback_record.add_argument("--briefing")
+    feedback_record.add_argument("--route-id")
+    feedback_record.add_argument("--rating", required=True, choices=["useful", "wrong", "skip"])
+    feedback_record.add_argument("--quality", type=float)
+    feedback_record.add_argument("--note")
+    feedback_record.add_argument("--tag", action="append", default=[])
+    feedback_record.add_argument("--expected-id", action="append", default=[])
 
     proof = sub.add_parser("proof")
     proof.add_argument("route_id")
@@ -190,6 +223,7 @@ def build_parser() -> argparse.ArgumentParser:
     h_create.add_argument("--target", default="local_command")
     h_create.add_argument("--task", required=True)
     h_create.add_argument("--briefing")
+    h_create.add_argument("--quality", type=float)
 
     schedule = sub.add_parser("schedule")
     schedule.add_argument("handoff_id")
@@ -353,7 +387,98 @@ def cmd_harness(args) -> int:
         return 0
     if args.harness_command == "status":
         return cmd_status()
+    if args.harness_command == "export-state":
+        return cmd_export_state(args.out)
+    if args.harness_command == "backup":
+        return cmd_backup(args.out_dir)
     return 2
+
+
+def cmd_backup(out_dir: str | None = None) -> int:
+    paths = paths_from_env()
+    backup_dir = Path(out_dir) if out_dir else paths.data_dir / "backups"
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    manifest = {
+        "created_at": stamp,
+        "source_db": str(paths.db_path),
+        "backup_dir": str(backup_dir),
+        "files": [],
+    }
+    if paths.db_path.exists():
+        backup_db = backup_dir / f"harness.sqlite3.{stamp}.bak"
+        source = sqlite3.connect(str(paths.db_path))
+        target = sqlite3.connect(str(backup_db))
+        try:
+            source.backup(target)
+        finally:
+            target.close()
+            source.close()
+        manifest["files"].append({"kind": "sqlite_backup", "path": str(backup_db), "size": backup_db.stat().st_size})
+        for suffix in ("", "-wal", "-shm"):
+            raw_src = Path(str(paths.db_path) + suffix)
+            if raw_src.exists():
+                raw_dest = backup_dir / f"{raw_src.name}.{stamp}.raw"
+                shutil.copy2(raw_src, raw_dest)
+                manifest["files"].append({"kind": "raw_sqlite_file", "path": str(raw_dest), "size": raw_dest.stat().st_size})
+    artifact_manifest = backup_dir / f"artifact-manifest.{stamp}.jsonl"
+    artifact_count = 0
+    with artifact_manifest.open("w", encoding="utf-8") as handle:
+        if paths.artifacts_dir.exists():
+            for path in sorted(paths.artifacts_dir.glob("**/*")):
+                if path.is_file():
+                    rel = path.relative_to(paths.artifacts_dir).as_posix()
+                    stat = path.stat()
+                    handle.write(json.dumps({"path": rel, "size": stat.st_size, "mtime": stat.st_mtime}, ensure_ascii=False) + "\n")
+                    artifact_count += 1
+    manifest["files"].append({"kind": "artifact_manifest", "path": str(artifact_manifest), "count": artifact_count})
+    manifest_path = backup_dir / f"backup-manifest.{stamp}.json"
+    manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(str(manifest_path))
+    return 0
+
+
+def cmd_export_state(out_path: str) -> int:
+    paths = paths_from_env()
+    if not paths.db_path.exists():
+        print(f"harness DB not found: {paths.db_path}", file=sys.stderr)
+        return 1
+    tables = [
+        "schema_migrations",
+        "workspaces",
+        "integrations",
+        "chats",
+        "chat_messages",
+        "briefings",
+        "handoffs",
+        "chatgpt_handoffs",
+        "runs",
+        "events",
+        "artifacts",
+        "tool_calls",
+        "approvals",
+        "audit_events",
+        "audience_grants",
+        "feedback_events",
+    ]
+    destination = Path(out_path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(paths.db_path))
+    conn.row_factory = sqlite3.Row
+    count = 0
+    try:
+        with destination.open("w", encoding="utf-8") as handle:
+            for table in tables:
+                exists = conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name = ?", (table,)).fetchone()
+                if not exists:
+                    continue
+                for row in conn.execute(f"SELECT * FROM {table}").fetchall():
+                    handle.write(json.dumps({"table": table, "row": dict(row)}, ensure_ascii=False) + "\n")
+                    count += 1
+    finally:
+        conn.close()
+    print(f"exported {count} row(s) to {destination}")
+    return 0
 
 
 def cmd_workspace(args) -> int:
@@ -544,7 +669,7 @@ def render_tui(chat: dict) -> None:
         print("\033[2J\033[H", end="")
     chat_row = chat["chat"]
     width = max(72, min(120, terminal_width()))
-    print("Alexandria".ljust(width - 24) + f"{chat_row['id']}  {chat_row['workspace_id']}")
+    print("Alexandria".ljust(width - 32) + f"{chat_row['id']} [{chat_row.get('session_mode', 'chat')}] {chat_row['workspace_id']}")
     print("=" * width)
     print("Chat")
     for msg in chat.get("messages", [])[-10:]:
@@ -577,19 +702,61 @@ def compact_line(value: str, max_len: int) -> str:
     return clean[: max(0, max_len - 3)] + "..."
 
 
-def cmd_briefing(args) -> int:
+def cmd_briefing(args, mode: str = "text") -> int:
     start_daemon_if_needed()
     client = HarnessClient()
     if args.briefing_command == "inspect":
         result = client.get_briefing(args.briefing_id)
         print(json.dumps(result, indent=2, ensure_ascii=False))
         return 0
-    result = HarnessClient().compile_briefing(
-        workspace_id=args.workspace,
-        task=args.task,
-        audience=args.audience,
-    )
+    if args.briefing_command == "assess":
+        result = client.assess_briefing(briefing_id=args.briefing, route_id=args.route_id)
+        emit(result, mode, text=lambda: json.dumps(result, indent=2, ensure_ascii=False))
+        return 0
+    body = {
+        "workspace_id": args.workspace,
+        "task": args.task,
+        "audience": args.audience,
+    }
+    if args.quality is not None:
+        body["quality"] = args.quality
+    result = client.compile_briefing(**body)
     print(f"{result['id']} route={result.get('route_id')}")
+    return 0
+
+
+def cmd_chat(args, mode: str = "text") -> int:
+    start_daemon_if_needed()
+    client = HarnessClient()
+    if args.chat_command == "view":
+        result = client.get_chat_view(args.chat_id)
+        emit(result, mode, text=lambda: format_chat_summary(result))
+        return 0
+    if args.chat_command == "commands":
+        result = client.commands(args.chat_id)
+        if mode in {"json", "rpc"}:
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+        else:
+            for command in result.get("commands", []):
+                status = "enabled" if command.get("enabled") else f"disabled ({command.get('disabled_reason')})"
+                print(f"{command['id']:<18} {status:<30} {command['description']}")
+        return 0
+    return 2
+
+
+def cmd_feedback(args, mode: str = "text") -> int:
+    start_daemon_if_needed()
+    body = {
+        "briefing_id": args.briefing,
+        "route_id": args.route_id,
+        "rating": args.rating,
+        "quality": args.quality,
+        "note": args.note,
+        "tags": args.tag,
+        "expected_ids": args.expected_id,
+    }
+    result = HarnessClient().feedback(**{key: value for key, value in body.items() if value is not None})
+    emit(result, mode, text=lambda: f"{result['id']} rating={result['rating']} accepted={bool(result['accepted'])} reason={result['reason']}")
     return 0
 
 
@@ -619,12 +786,14 @@ def cmd_handoff(args, mode: str = "text") -> int:
         result = client.reject_handoff(args.handoff_id, args.reason)
         emit(result, mode, text=lambda: f"{result['id']} status={result['status']}")
         return 0
-    result = client.create_handoff(
-        workspace_id=args.workspace,
-        target=args.target,
-        task=args.task,
-        briefing_id=args.briefing,
-    )
+    body = {
+        "workspace_id": args.workspace,
+        "target": args.target,
+        "task": args.task,
+        "briefing_id": args.briefing,
+        "quality": args.quality,
+    }
+    result = client.create_handoff(**{key: value for key, value in body.items() if value is not None})
     emit(result, mode, text=lambda: f"{result['id']} target={result['target_integration_id']} status={result['status']}")
     return 0
 
@@ -783,7 +952,7 @@ def active_or_new_chat(client: HarnessClient) -> dict:
 
 
 def format_chat_summary(chat: dict) -> str:
-    lines = [f"chat: {chat['chat']['id']} workspace={chat['chat']['workspace_id']}"]
+    lines = [f"chat: {chat['chat']['id']} mode={chat['chat'].get('session_mode', 'chat')} workspace={chat['chat']['workspace_id']}"]
     if chat.get("briefings"):
         lines.append("briefings: " + ", ".join(item["id"] for item in chat["briefings"]))
     if chat.get("handoffs"):

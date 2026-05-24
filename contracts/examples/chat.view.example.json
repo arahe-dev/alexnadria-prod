@@ -1,0 +1,34 @@
+{
+  "chat": {
+    "id": "chat_001",
+    "workspace_id": "workspace_default",
+    "title": "Example chat",
+    "session_mode": "chat"
+  },
+  "messages": [],
+  "briefings": [],
+  "handoffs": [],
+  "chatgpt_handoffs": [],
+  "runs": [],
+  "tool_calls": [],
+  "active_run": null,
+  "latest_briefing": null,
+  "pending_approvals": [],
+  "recent_events": [],
+  "artifacts": [],
+  "available_commands": [
+    {
+      "id": "/brief",
+      "label": "Compile briefing",
+      "description": "Build an Alexandria briefing for a task.",
+      "category": "context",
+      "enabled": true,
+      "disabled_reason": null,
+      "modes": ["chat", "brief", "build"],
+      "current_mode": "chat",
+      "arguments_schema": {"type": "string"},
+      "preview_effect": "Build an Alexandria briefing for a task."
+    }
+  ],
+  "mode": "chat"
+}

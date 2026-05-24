@@ -1,0 +1,10 @@
+{
+  "briefing_id": "brf_001",
+  "route_id": "route_001",
+  "rating": "wrong",
+  "quality": 0.3,
+  "note": "Example low-quality wrong feedback should be logged but not accepted for counters.",
+  "tags": ["example"],
+  "expected_ids": ["mem_002"],
+  "actor": "user"
+}

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "alexandria.command.v1",
+  "title": "Alexandria Command Palette Entry",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["id", "label", "description", "category", "enabled"],
+  "properties": {
+    "id": {"type": "string", "minLength": 1},
+    "label": {"type": "string", "minLength": 1},
+    "description": {"type": "string"},
+    "category": {"type": "string"},
+    "enabled": {"type": "boolean"},
+    "disabled_reason": {"type": ["string", "null"]},
+    "modes": {"type": "array", "items": {"type": "string"}},
+    "current_mode": {"type": "string"},
+    "arguments_schema": {"type": "object"},
+    "preview_effect": {"type": "string"}
+  }
+}

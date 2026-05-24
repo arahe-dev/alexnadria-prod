@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "alexandria.briefing_assessment.v1",
+  "title": "Alexandria Briefing Assessment",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["complete", "recommend_quality", "reason_codes", "admitted_count", "rejected_count"],
+  "properties": {
+    "route_id": {"type": ["string", "null"]},
+    "briefing_id": {"type": ["string", "null"]},
+    "complete": {"type": "boolean"},
+    "recommend_quality": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+    "reason_codes": {"type": "array", "items": {"type": "string"}},
+    "candidate_pool_size": {"type": "integer", "minimum": 0},
+    "admitted_count": {"type": "integer", "minimum": 0},
+    "rejected_count": {"type": "integer", "minimum": 0},
+    "overflowed_count": {"type": "integer", "minimum": 0},
+    "masked_count": {"type": "integer", "minimum": 0},
+    "tiers_active": {"type": "array", "items": {"type": "string"}},
+    "tiers_available": {"type": "array", "items": {"type": "string"}},
+    "corpus_size": {"type": ["integer", "null"], "minimum": 0},
+    "confidence": {"type": "string"}
+  }
+}

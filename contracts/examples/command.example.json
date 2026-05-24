@@ -1,0 +1,12 @@
+{
+  "id": "/brief",
+  "label": "Compile briefing",
+  "description": "Build an Alexandria briefing for a task.",
+  "category": "context",
+  "enabled": true,
+  "disabled_reason": null,
+  "modes": ["chat", "brief", "build"],
+  "current_mode": "chat",
+  "arguments_schema": {"type": "string"},
+  "preview_effect": "Build an Alexandria briefing for a task."
+}

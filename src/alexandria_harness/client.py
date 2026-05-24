@@ -33,11 +33,24 @@ class HarnessClient:
     def get_chat(self, chat_id: str) -> dict:
         return request_json("GET", f"{self.base_url}/api/chats/{chat_id}", timeout=5)
 
+    def get_chat_view(self, chat_id: str) -> dict:
+        return request_json("GET", f"{self.base_url}/api/chats/{chat_id}/view", timeout=5)
+
+    def commands(self, chat_id: str | None = None) -> dict:
+        suffix = f"?{urllib.parse.urlencode({'chat_id': chat_id})}" if chat_id else ""
+        return request_json("GET", f"{self.base_url}/api/commands{suffix}", timeout=5)
+
     def post_message(self, chat_id: str, content: str) -> dict:
         return request_json("POST", f"{self.base_url}/api/chats/{chat_id}/messages", {"content": content}, timeout=60)
 
     def compile_briefing(self, **body) -> dict:
         return request_json("POST", f"{self.base_url}/api/briefings/compile", body, timeout=30)
+
+    def assess_briefing(self, **body) -> dict:
+        return request_json("POST", f"{self.base_url}/api/briefings/assess", body, timeout=10)
+
+    def feedback(self, **body) -> dict:
+        return request_json("POST", f"{self.base_url}/api/feedback", body, timeout=10)
 
     def get_briefing(self, briefing_id: str) -> dict:
         return request_json("GET", f"{self.base_url}/api/briefings/{briefing_id}", timeout=10)
@@ -67,10 +80,24 @@ class HarnessClient:
     def run_events(self, run_id: str) -> dict:
         return request_json("GET", f"{self.base_url}/api/runs/{run_id}/events", timeout=10)
 
-    def stream_events(self, after: int | None = None, last_event_id: int | None = None, timeout: float | None = None):
+    def stream_events(
+        self,
+        after: int | None = None,
+        last_event_id: int | None = None,
+        timeout: float | None = None,
+        chat_id: str | None = None,
+        run_id: str | None = None,
+        handoff_id: str | None = None,
+    ):
         params = {}
         if after is not None:
             params["after"] = after
+        if chat_id:
+            params["chat_id"] = chat_id
+        if run_id:
+            params["run_id"] = run_id
+        if handoff_id:
+            params["handoff_id"] = handoff_id
         suffix = f"?{urllib.parse.urlencode(params)}" if params else ""
         headers = {"Accept": "text/event-stream"}
         if last_event_id is not None:

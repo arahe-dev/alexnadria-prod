@@ -1,0 +1,16 @@
+{
+  "route_id": "route_001",
+  "briefing_id": "brf_001",
+  "complete": false,
+  "recommend_quality": 0.7,
+  "reason_codes": ["low_quality_briefing", "assessment_limited_by_core_contract"],
+  "candidate_pool_size": 2,
+  "admitted_count": 1,
+  "rejected_count": 1,
+  "overflowed_count": 0,
+  "masked_count": 0,
+  "tiers_active": [],
+  "tiers_available": [],
+  "corpus_size": null,
+  "confidence": "limited"
+}

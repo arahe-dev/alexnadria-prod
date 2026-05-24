@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "alexandria.feedback_request.v1",
+  "title": "Alexandria Feedback Request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["rating"],
+  "properties": {
+    "route_id": {"type": "string"},
+    "briefing_id": {"type": "string"},
+    "chat_id": {"type": "string"},
+    "workspace_id": {"type": "string"},
+    "rating": {"type": "string", "enum": ["useful", "wrong", "skip"]},
+    "quality": {"type": "number", "minimum": 0, "maximum": 1},
+    "note": {"type": "string"},
+    "tags": {"type": "array", "items": {"type": "string"}},
+    "expected_ids": {"type": "array", "items": {"type": "string"}},
+    "actor": {"type": "string"}
+  },
+  "anyOf": [
+    {"required": ["route_id"]},
+    {"required": ["briefing_id"]}
+  ]
+}

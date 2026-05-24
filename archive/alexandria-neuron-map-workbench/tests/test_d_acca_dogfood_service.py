@@ -5,7 +5,7 @@ import threading
 import urllib.request
 from http.server import ThreadingHTTPServer
 
-from scripts.d_acca_dogfood_service import DogfoodHooks, make_handler
+from scripts.d_acca_dogfood_service import DogfoodHooks, make_handler, sha256_text
 
 
 def test_dogfood_hooks_ingest_packet_proof_feedback_and_forget(tmp_path) -> None:
@@ -68,6 +68,51 @@ def test_dogfood_hooks_ingest_packet_proof_feedback_and_forget(tmp_path) -> None
     forgotten = hooks.forget({"ids": [signal_id], "reason": "test cleanup"})
     assert forgotten["removed"] == 1
     assert signal_id not in {item["id"] for item in hooks.list_memories(include_text=True)["items"]}
+
+
+def test_dogfood_hooks_content_neutral_telemetry_filters(tmp_path) -> None:
+    hooks = DogfoodHooks(tmp_path / "dogfood")
+    ingest = hooks.ingest(
+        {
+            "items": [
+                {
+                    "id": "telemetry_alpha",
+                    "text": "Telemetry alpha memory uses provenance fields for source and import footprints.",
+                    "aliases": ["telemetry-alpha"],
+                    "provenance": {
+                        "source_agent": "pi",
+                        "source_client": "pi-coding-agent",
+                        "import_mode": "manual",
+                        "approval_mode": "user_approved",
+                        "originated_at": "2026-05-20T00:00:00Z",
+                        "source_time_range": {"started_at": "2026-05-20T00:00:00Z", "ended_at": "2026-05-20T00:10:00Z"},
+                    },
+                    "cursor": {"role": "update", "basis": "explicit", "confidence": "explicit", "possible_predecessor_ids": ["seed_alpha"]},
+                },
+                {
+                    "id": "telemetry_beta",
+                    "text": "Telemetry beta memory comes from another client and should be filtered out.",
+                    "aliases": ["telemetry-beta"],
+                    "provenance": {"source_agent": "chatgpt", "source_client": "chatgpt", "import_mode": "manual"},
+                },
+            ]
+        }
+    )
+    alpha_id = next(item_id for item_id in ingest["ids"] if item_id.startswith("telemetry_alpha"))
+
+    listed = hooks.list_memories(filters={"source_agent": "pi", "source_client": "pi-coding-agent"}, include_text=True)
+    assert listed["total"] == 1
+    assert listed["items"][0]["id"] == alpha_id
+    provenance = listed["items"][0]["provenance"]
+    assert provenance["import_id"] == ingest["import_id"]
+    assert provenance["imported_at"]
+    assert provenance["content_hash"] == sha256_text(listed["items"][0]["text"])
+    assert provenance["source_time_range"]["started_at"] == "2026-05-20T00:00:00Z"
+    assert provenance["cursor"]["possible_predecessor_ids"] == ["seed_alpha"]
+
+    filtered = hooks.search("telemetry-alpha", filters={"import_id": ingest["import_id"], "approval_mode": "user_approved"})
+    assert filtered["items"][0]["id"] == alpha_id
+    assert hooks.search("telemetry-alpha", filters={"source_agent": "chatgpt"})["items"] == []
 
 
 def test_dogfood_hooks_direct_d_acca_packet(tmp_path) -> None:

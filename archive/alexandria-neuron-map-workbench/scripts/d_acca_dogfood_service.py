@@ -69,6 +69,21 @@ VALID_EDGE_RELATIONS = {
     "source_of",
 }
 VALID_AGENT_STATUSES = {"queued", "running", "paused", "blocked", "complete", "failed"}
+FILTER_PARAM_NAMES = {
+    "created_after",
+    "created_before",
+    "imported_after",
+    "imported_before",
+    "source_agent",
+    "source_client",
+    "import_mode",
+    "approval_mode",
+    "import_id",
+}
+VALID_CURSOR_ROLES = {"original", "follow_up", "update", "challenge", "doubt", "correction"}
+VALID_CURSOR_BASES = {"explicit", "near_hash", "same_import", "manual"}
+VALID_CURSOR_CONFIDENCE = {"explicit", "inferred", "weak"}
+LEGACY_TELEMETRY_TAGS = {"alexandria_import", "conversation"}
 
 
 class DogfoodError(ValueError):
@@ -145,6 +160,110 @@ def safe_int(value: Any, default: int, *, minimum: int = 1, maximum: int = 100) 
     return max(minimum, min(maximum, parsed))
 
 
+def clean_string(value: Any, *, limit: int = 600) -> str:
+    return str(value or "").strip()[:limit]
+
+
+def is_legacy_telemetry_tag(value: str) -> bool:
+    text = value.strip().lower()
+    return text in LEGACY_TELEMETRY_TAGS or text.startswith("agent:")
+
+
+def content_tags(values: Any, *, limit: int = 16) -> list[str]:
+    return [tag for tag in unique_strs(values, lowercase=True, limit=limit * 2) if not is_legacy_telemetry_tag(tag)][:limit]
+
+
+def clean_dict(data: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in data.items() if value not in ("", [], {}, None)}
+
+
+def parse_iso_timestamp(value: Any) -> datetime | None:
+    text = clean_string(value, limit=80)
+    if not text:
+        return None
+    try:
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+            parsed = datetime.fromisoformat(text).replace(tzinfo=timezone.utc)
+        else:
+            parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def normalize_time_range(value: Any) -> dict[str, str]:
+    if not isinstance(value, dict):
+        return {}
+    return clean_dict(
+        {
+            "started_at": clean_string(value.get("started_at") or value.get("start"), limit=80),
+            "ended_at": clean_string(value.get("ended_at") or value.get("end"), limit=80),
+        }
+    )
+
+
+def normalize_cursor_hint(value: Any) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        return {}
+    role = clean_string(value.get("role"), limit=40).lower()
+    basis = clean_string(value.get("basis"), limit=40).lower()
+    confidence = clean_string(value.get("confidence"), limit=40).lower()
+    return clean_dict(
+        {
+            "role": role if role in VALID_CURSOR_ROLES else "",
+            "basis": basis if basis in VALID_CURSOR_BASES else "",
+            "confidence": confidence if confidence in VALID_CURSOR_CONFIDENCE else "",
+            "possible_predecessor_ids": unique_strs(
+                value.get("possible_predecessor_ids") or value.get("predecessor_candidate_ids"),
+                lowercase=True,
+                limit=24,
+            ),
+            "possible_successor_ids": unique_strs(
+                value.get("possible_successor_ids") or value.get("successor_candidate_ids"),
+                lowercase=True,
+                limit=24,
+            ),
+        }
+    )
+
+
+def clean_filters(filters: dict[str, Any] | None) -> dict[str, str]:
+    if not filters:
+        return {}
+    return {key: clean_string(value, limit=240) for key, value in filters.items() if key in FILTER_PARAM_NAMES and clean_string(value)}
+
+
+def record_matches_filters(record: dict[str, Any], filters: dict[str, Any] | None) -> bool:
+    active = clean_filters(filters)
+    if not active:
+        return True
+    provenance = record.get("provenance") if isinstance(record.get("provenance"), dict) else {}
+
+    created_at = parse_iso_timestamp(record.get("created_at"))
+    created_after = parse_iso_timestamp(active.get("created_after"))
+    if created_after is not None and (created_at is None or created_at < created_after):
+        return False
+    created_before = parse_iso_timestamp(active.get("created_before"))
+    if created_before is not None and (created_at is None or created_at > created_before):
+        return False
+
+    imported_at = parse_iso_timestamp(provenance.get("imported_at"))
+    imported_after = parse_iso_timestamp(active.get("imported_after"))
+    if imported_after is not None and (imported_at is None or imported_at < imported_after):
+        return False
+    imported_before = parse_iso_timestamp(active.get("imported_before"))
+    if imported_before is not None and (imported_at is None or imported_at > imported_before):
+        return False
+
+    for key in ("source_agent", "source_client", "import_mode", "approval_mode", "import_id"):
+        expected = active.get(key)
+        if expected and clean_string(provenance.get(key)).lower() != expected.lower():
+            return False
+    return True
+
+
 class DogfoodHooks:
     def __init__(
         self,
@@ -217,8 +336,8 @@ class DogfoodHooks:
             "endpoints": [
                 {"method": "GET", "path": "/health", "read_only": True},
                 {"method": "GET", "path": "/hooks", "read_only": True},
-                {"method": "GET", "path": "/memories?limit=50&offset=0", "read_only": True},
-                {"method": "GET", "path": "/search?q=...&limit=10&include_text=false", "read_only": True},
+                {"method": "GET", "path": "/memories?limit=50&offset=0&source_agent=...&imported_after=...", "read_only": True},
+                {"method": "GET", "path": "/search?q=...&limit=10&include_text=false&source_agent=...", "read_only": True},
                 {"method": "GET", "path": "/proof/{route_id}", "read_only": True},
                 {"method": "GET", "path": "/graph?project=alexandria", "read_only": True},
                 {"method": "POST", "path": "/ingest", "read_only": False},
@@ -268,9 +387,10 @@ class DogfoodHooks:
 
         existing = {record["id"]: record for record in self._read_records()}
         imported_ids: list[str] = []
-        import_id = "import_" + sha256_text(canonical_json({"payload": payload, "time": utc_now()}))[:12]
+        imported_at = utc_now()
+        import_id = "import_" + sha256_text(canonical_json({"payload": payload, "time": imported_at}))[:12]
         for index, item in enumerate(incoming):
-            record = self._normalize_ingest_item(item, import_id=import_id, index=index)
+            record = self._normalize_ingest_item(item, import_id=import_id, imported_at=imported_at, index=index)
             existing[record["id"]] = record
             imported_ids.append(record["id"])
 
@@ -280,7 +400,7 @@ class DogfoodHooks:
             self.import_path,
             {
                 "import_id": import_id,
-                "created_at": utc_now(),
+                "created_at": imported_at,
                 "ids": imported_ids,
                 "count": len(imported_ids),
                 "source": payload.get("source") or payload.get("project") or "manual",
@@ -324,7 +444,7 @@ class DogfoodHooks:
                     item[key] = value
         return items
 
-    def _normalize_ingest_item(self, item: dict[str, Any], *, import_id: str, index: int) -> dict[str, Any]:
+    def _normalize_ingest_item(self, item: dict[str, Any], *, import_id: str, imported_at: str, index: int) -> dict[str, Any]:
         text = str(item.get("text") or item.get("content") or "").strip()
         if not text:
             raise DogfoodError("each ingest item needs non-empty text")
@@ -348,7 +468,7 @@ class DogfoodHooks:
         base_id = stable_slug(provided_id or f"{source}_{digest}")
         item_id = f"{base_id}_{digest}" if provided_id and not provided_id.endswith(digest) else base_id
 
-        tags = unique_strs([*unique_strs(item.get("tags"), lowercase=True), source_family, *unique_strs(item.get("project"), lowercase=True)], lowercase=True, limit=16)
+        tags = unique_strs([*content_tags(item.get("tags")), source_family, *unique_strs(item.get("project"), lowercase=True)], lowercase=True, limit=16)
         if not tags:
             tags = [source_family]
         aliases = unique_strs(item.get("aliases"), limit=24)
@@ -356,13 +476,32 @@ class DogfoodHooks:
             aliases = tags[:6]
 
         provenance = item.get("provenance") if isinstance(item.get("provenance"), dict) else {}
+        source_time_range = normalize_time_range(item.get("source_time_range") or provenance.get("source_time_range"))
+        cursor_hint = normalize_cursor_hint(item.get("cursor") or provenance.get("cursor"))
         provenance = {
             **provenance,
-            "artifact_path": str(provenance.get("artifact_path") or f"out/d_acca_dogfood/imports/{import_id}.jsonl"),
-            "record_index": int(provenance.get("record_index") or index),
-            "generator": str(provenance.get("generator") or "d_acca_dogfood_service"),
-            "source_hash": str(provenance.get("source_hash") or digest),
+            "artifact_path": clean_string(provenance.get("artifact_path") or f"out/d_acca_dogfood/imports/{import_id}.jsonl", limit=1000),
+            "record_index": safe_int(provenance.get("record_index"), index, minimum=0, maximum=1_000_000),
+            "generator": clean_string(provenance.get("generator") or "d_acca_dogfood_service", limit=120),
+            "source_hash": clean_string(provenance.get("source_hash") or digest, limit=128),
+            "content_hash": clean_string(provenance.get("content_hash") or sha256_text(text), limit=128),
+            "import_id": clean_string(provenance.get("import_id") or import_id, limit=160),
+            "imported_at": clean_string(provenance.get("imported_at") or imported_at, limit=80),
+            "source_agent": clean_string(item.get("source_agent") or provenance.get("source_agent"), limit=120),
+            "source_client": clean_string(item.get("source_client") or provenance.get("source_client"), limit=120),
+            "source_agent_version": clean_string(item.get("source_agent_version") or provenance.get("source_agent_version"), limit=120),
+            "import_mode": clean_string(item.get("import_mode") or provenance.get("import_mode"), limit=80),
+            "approval_mode": clean_string(item.get("approval_mode") or provenance.get("approval_mode"), limit=80),
+            "originated_at": clean_string(item.get("originated_at") or provenance.get("originated_at"), limit=80),
+            "observed_at": clean_string(item.get("observed_at") or provenance.get("observed_at"), limit=80),
+            "signature": clean_string(item.get("signature") or provenance.get("signature"), limit=512),
+            "signature_type": clean_string(item.get("signature_type") or provenance.get("signature_type"), limit=80),
         }
+        if source_time_range:
+            provenance["source_time_range"] = source_time_range
+        if cursor_hint:
+            provenance["cursor"] = cursor_hint
+        provenance = clean_dict(provenance)
 
         record: dict[str, Any] = {
             "id": stable_slug(item_id),
@@ -393,22 +532,42 @@ class DogfoodHooks:
         record = {key: value for key, value in record.items() if value not in ("", [], None)}
         return record
 
-    def list_memories(self, *, limit: int = 50, offset: int = 0, include_text: bool = False) -> dict[str, Any]:
-        records = self._read_records()
+    def list_memories(
+        self,
+        *,
+        limit: int = 50,
+        offset: int = 0,
+        include_text: bool = False,
+        filters: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        active_filters = clean_filters(filters)
+        all_records = self._read_records()
+        records = [record for record in all_records if record_matches_filters(record, active_filters)] if active_filters else all_records
         rows = records[offset : offset + limit]
         return {
             "total": len(records),
             "limit": limit,
             "offset": offset,
+            "filters": active_filters,
             "items": [self._memory_view(record, include_text=include_text) for record in rows],
         }
 
-    def search(self, query: str, *, limit: int = 10, include_text: bool = False) -> dict[str, Any]:
+    def search(
+        self,
+        query: str,
+        *,
+        limit: int = 10,
+        include_text: bool = False,
+        filters: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        active_filters = clean_filters(filters)
         router = self._router_for_current_corpus()
         q_tokens = set(re.findall(r"[a-z0-9_./:-]+", query.lower()))
         rows: list[dict[str, Any]] = []
         for item in router.items:
             raw = item.raw
+            if active_filters and not record_matches_filters(raw, active_filters):
+                continue
             aliases = " ".join(str(alias) for alias in raw.get("aliases", []))
             blob = " ".join([item.id, " ".join(item.tags), item.source_family, aliases, item.text]).lower()
             score = sum(1 for token in q_tokens if token and token in blob)
@@ -420,7 +579,7 @@ class DogfoodHooks:
             row["score"] = score
             rows.append(row)
         rows.sort(key=lambda row: (-row["score"], row["id"]))
-        return {"query": query, "count": len(rows[:limit]), "items": rows[:limit]}
+        return {"query": query, "count": len(rows[:limit]), "filters": active_filters, "items": rows[:limit]}
 
     def packet(self, payload: dict[str, Any]) -> dict[str, Any]:
         query = str(payload.get("query") or "").strip()
@@ -933,6 +1092,7 @@ def make_handler(hooks: DogfoodHooks) -> type[BaseHTTPRequestHandler]:
                             limit=safe_int(first_query_value(query, "limit"), 50, minimum=1, maximum=500),
                             offset=safe_int(first_query_value(query, "offset"), 0, minimum=0, maximum=1_000_000),
                             include_text=parse_bool(first_query_value(query, "include_text")),
+                            filters=query_filters(query),
                         ),
                     )
                 elif path == "/search":
@@ -944,6 +1104,7 @@ def make_handler(hooks: DogfoodHooks) -> type[BaseHTTPRequestHandler]:
                             q,
                             limit=safe_int(first_query_value(query, "limit"), 10, minimum=1, maximum=100),
                             include_text=parse_bool(first_query_value(query, "include_text")),
+                            filters=query_filters(query),
                         ),
                     )
                 elif path == "/graph":
@@ -988,6 +1149,10 @@ def first_query_value(query: dict[str, list[str]], key: str) -> str | None:
 
 def parse_bool(value: str | None) -> bool:
     return str(value or "").lower() in {"1", "true", "yes", "on"}
+
+
+def query_filters(query: dict[str, list[str]]) -> dict[str, str]:
+    return clean_filters({key: first_query_value(query, key) for key in FILTER_PARAM_NAMES})
 
 
 def serve(args: argparse.Namespace) -> int:

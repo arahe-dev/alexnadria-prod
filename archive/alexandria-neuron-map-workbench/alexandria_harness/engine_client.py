@@ -8,6 +8,30 @@ from dataclasses import dataclass
 from typing import Any
 
 
+FILTER_PARAM_NAMES = {
+    "created_after",
+    "created_before",
+    "imported_after",
+    "imported_before",
+    "source_agent",
+    "source_client",
+    "import_mode",
+    "approval_mode",
+    "import_id",
+}
+
+
+def clean_filters(filters: dict[str, Any] | None) -> dict[str, str]:
+    if not filters:
+        return {}
+    out: dict[str, str] = {}
+    for key, value in filters.items():
+        text = str(value or "").strip()
+        if key in FILTER_PARAM_NAMES and text:
+            out[key] = text
+    return out
+
+
 class EngineClientError(RuntimeError):
     def __init__(self, message: str, *, path: str, status: int | None = None, body: str = "") -> None:
         super().__init__(message)
@@ -54,25 +78,37 @@ class DogfoodHttpClient:
     def hooks(self) -> dict[str, Any]:
         return self.get("/hooks")
 
-    def memories(self, *, limit: int = 50, offset: int = 0, include_text: bool = False) -> dict[str, Any]:
-        return self.get(
-            "/memories",
-            {
-                "limit": limit,
-                "offset": offset,
-                "include_text": str(include_text).lower(),
-            },
-        )
+    def memories(
+        self,
+        *,
+        limit: int = 50,
+        offset: int = 0,
+        include_text: bool = False,
+        filters: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        params = {
+            "limit": limit,
+            "offset": offset,
+            "include_text": str(include_text).lower(),
+        }
+        params.update(clean_filters(filters))
+        return self.get("/memories", params)
 
-    def search(self, query: str, *, limit: int = 10, include_text: bool = False) -> dict[str, Any]:
-        return self.get(
-            "/search",
-            {
-                "q": query,
-                "limit": limit,
-                "include_text": str(include_text).lower(),
-            },
-        )
+    def search(
+        self,
+        query: str,
+        *,
+        limit: int = 10,
+        include_text: bool = False,
+        filters: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        params = {
+            "q": query,
+            "limit": limit,
+            "include_text": str(include_text).lower(),
+        }
+        params.update(clean_filters(filters))
+        return self.get("/search", params)
 
     def ingest(self, payload: dict[str, Any]) -> dict[str, Any]:
         return self.post("/ingest", payload)
@@ -143,11 +179,25 @@ class DogfoodHooksObjectClient:
     def hooks(self) -> dict[str, Any]:
         return self.hooks_obj.hooks()
 
-    def memories(self, *, limit: int = 50, offset: int = 0, include_text: bool = False) -> dict[str, Any]:
-        return self.hooks_obj.list_memories(limit=limit, offset=offset, include_text=include_text)
+    def memories(
+        self,
+        *,
+        limit: int = 50,
+        offset: int = 0,
+        include_text: bool = False,
+        filters: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        return self.hooks_obj.list_memories(limit=limit, offset=offset, include_text=include_text, filters=filters)
 
-    def search(self, query: str, *, limit: int = 10, include_text: bool = False) -> dict[str, Any]:
-        return self.hooks_obj.search(query, limit=limit, include_text=include_text)
+    def search(
+        self,
+        query: str,
+        *,
+        limit: int = 10,
+        include_text: bool = False,
+        filters: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        return self.hooks_obj.search(query, limit=limit, include_text=include_text, filters=filters)
 
     def ingest(self, payload: dict[str, Any]) -> dict[str, Any]:
         return self.hooks_obj.ingest(payload)

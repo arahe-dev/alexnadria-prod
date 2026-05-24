@@ -43,6 +43,29 @@ VALID_SOURCE_FAMILIES = {
 }
 VALID_AUTHORITIES = {"high", "medium", "low", "decoy"}
 VALID_STALENESS = {"current", "stale", "unknown", "decoy"}
+FILTER_PARAM_NAMES = {
+    "created_after",
+    "created_before",
+    "imported_after",
+    "imported_before",
+    "source_agent",
+    "source_client",
+    "import_mode",
+    "approval_mode",
+    "import_id",
+}
+IMPORT_TELEMETRY_FIELDS = {
+    "source_client",
+    "source_agent_version",
+    "import_mode",
+    "approval_mode",
+    "originated_at",
+    "observed_at",
+    "source_time_range",
+    "signature",
+    "signature_type",
+}
+LEGACY_TELEMETRY_TAGS = {"alexandria_import", "conversation"}
 
 
 class RpcError(Exception):
@@ -103,6 +126,30 @@ def first_nonempty(*values: Any) -> str:
         if text:
             return text
     return ""
+
+
+def clean_filters(args: dict[str, Any]) -> dict[str, str]:
+    return {key: first_nonempty(args.get(key)) for key in FILTER_PARAM_NAMES if first_nonempty(args.get(key))}
+
+
+def is_legacy_telemetry_tag(value: str) -> bool:
+    text = value.strip().lower()
+    return text in LEGACY_TELEMETRY_TAGS or text.startswith("agent:")
+
+
+def content_tags(value: Any, *, limit: int = 12) -> list[str]:
+    return [tag for tag in coerce_strings(value, lowercase=True, limit=limit * 2) if not is_legacy_telemetry_tag(tag)][:limit]
+
+
+def telemetry_arg_value(item: dict[str, Any], telemetry: dict[str, Any], key: str) -> Any:
+    value = item.get(key)
+    if value in (None, "", [], {}):
+        value = telemetry.get(key)
+    return value
+
+
+def compact_dict(data: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in data.items() if value not in ("", [], {}, None)}
 
 
 def redact_path(path: str, auth: "AuthConfig") -> str:
@@ -226,6 +273,19 @@ TOOLS: list[dict[str, Any]] = [
                                     "project": {"type": "string"},
                                     "source": {"type": "string"},
                                     "why": {"type": "string"},
+                                    "provenance": {"type": "object", "additionalProperties": True},
+                                    "source_client": {"type": "string"},
+                                    "source_agent_version": {"type": "string"},
+                                    "import_mode": {"type": "string"},
+                                    "approval_mode": {"type": "string"},
+                                    "originated_at": {"type": "string"},
+                                    "observed_at": {"type": "string"},
+                                    "source_time_range": {"type": "object", "additionalProperties": True},
+                                    "signature": {"type": "string"},
+                                    "signature_type": {"type": "string"},
+                                    "cursor": {"type": "object", "additionalProperties": True},
+                                    "possible_predecessor_ids": {"type": "array", "items": {"type": "string"}},
+                                    "possible_successor_ids": {"type": "array", "items": {"type": "string"}},
                                 },
                                 "additionalProperties": True,
                             },
@@ -237,6 +297,16 @@ TOOLS: list[dict[str, Any]] = [
                 "agent": {"type": "string", "default": "chatgpt"},
                 "project": {"type": "string"},
                 "source": {"type": "string"},
+                "source_client": {"type": "string"},
+                "source_agent_version": {"type": "string"},
+                "import_mode": {"type": "string"},
+                "approval_mode": {"type": "string"},
+                "originated_at": {"type": "string"},
+                "observed_at": {"type": "string"},
+                "source_time_range": {"type": "object", "additionalProperties": True},
+                "signature": {"type": "string"},
+                "signature_type": {"type": "string"},
+                "auto_tags": {"type": "boolean", "default": False},
             },
             "required": ["items"],
             "additionalProperties": False,
@@ -270,6 +340,15 @@ TOOLS: list[dict[str, Any]] = [
                 "query": {"type": "string"},
                 "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 10},
                 "include_text": {"type": "boolean", "default": False},
+                "created_after": {"type": "string"},
+                "created_before": {"type": "string"},
+                "imported_after": {"type": "string"},
+                "imported_before": {"type": "string"},
+                "source_agent": {"type": "string"},
+                "source_client": {"type": "string"},
+                "import_mode": {"type": "string"},
+                "approval_mode": {"type": "string"},
+                "import_id": {"type": "string"},
             },
             "required": ["query"],
             "additionalProperties": False,
@@ -286,6 +365,15 @@ TOOLS: list[dict[str, Any]] = [
                 "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 25},
                 "offset": {"type": "integer", "minimum": 0, "default": 0},
                 "include_text": {"type": "boolean", "default": False},
+                "created_after": {"type": "string"},
+                "created_before": {"type": "string"},
+                "imported_after": {"type": "string"},
+                "imported_before": {"type": "string"},
+                "source_agent": {"type": "string"},
+                "source_client": {"type": "string"},
+                "import_mode": {"type": "string"},
+                "approval_mode": {"type": "string"},
+                "import_id": {"type": "string"},
             },
             "additionalProperties": False,
         },
@@ -455,6 +543,9 @@ class AlexandriaMcpBridge:
         conversation_title = first_nonempty(args.get("conversation_title"))
         conversation_url = first_nonempty(args.get("conversation_url"))
         project = first_nonempty(args.get("project"), "alexandria")
+        imported_at = utc_now()
+        telemetry = {key: args.get(key) for key in IMPORT_TELEMETRY_FIELDS if args.get(key) not in (None, "", [], {})}
+        telemetry["auto_tags"] = bool(args.get("auto_tags", False))
 
         normalized = []
         for index, raw in enumerate(raw_items):
@@ -466,6 +557,8 @@ class AlexandriaMcpBridge:
                 project=project,
                 conversation_title=conversation_title,
                 conversation_url=conversation_url,
+                imported_at=imported_at,
+                telemetry=telemetry,
             )
             if item:
                 normalized.append(item)
@@ -474,7 +567,7 @@ class AlexandriaMcpBridge:
 
         response = self.client.ingest({"items": normalized, "source": source, "project": project})
         return {
-            "imported_at": utc_now(),
+            "imported_at": imported_at,
             "agent": agent,
             "conversation_title": conversation_title,
             "conversation_url": conversation_url,
@@ -491,6 +584,8 @@ class AlexandriaMcpBridge:
         project: str,
         conversation_title: str,
         conversation_url: str,
+        imported_at: str,
+        telemetry: dict[str, Any],
     ) -> dict[str, Any] | None:
         if isinstance(raw, str):
             item: dict[str, Any] = {"text": raw}
@@ -521,21 +616,38 @@ class AlexandriaMcpBridge:
         if staleness not in VALID_STALENESS:
             staleness = "current"
 
-        tags = coerce_strings(item.get("tags"), lowercase=True, limit=12)
-        tags.extend(["alexandria_import", f"agent:{agent}", source_family])
-        if conversation_title:
-            tags.append("conversation")
+        tags = content_tags(item.get("tags"), limit=12)
+        if bool(item.get("auto_tags", telemetry.get("auto_tags", False))):
+            # Legacy opt-in only: telemetry belongs in provenance, not semantic tags.
+            tags.extend(["alexandria_import", f"agent:{agent}", source_family])
+            if conversation_title:
+                tags.append("conversation")
 
         provenance = item.get("provenance") if isinstance(item.get("provenance"), dict) else {}
+        source_time_range = telemetry_arg_value(item, telemetry, "source_time_range") or provenance.get("source_time_range")
         provenance = {
             **provenance,
             "generator": "alexandria_mcp_server",
-            "source_agent": agent,
+            "source_agent": first_nonempty(item.get("source_agent"), provenance.get("source_agent"), agent),
             "source_conversation_title": conversation_title,
             "source_conversation_url": conversation_url,
             "record_index": index,
+            "imported_at": first_nonempty(item.get("imported_at"), provenance.get("imported_at"), imported_at),
         }
-        provenance = {key: value for key, value in provenance.items() if value not in ("", [], None)}
+        for key in IMPORT_TELEMETRY_FIELDS:
+            value = telemetry_arg_value(item, telemetry, key)
+            if value not in (None, "", [], {}):
+                provenance[key] = value
+        if source_time_range not in (None, "", [], {}):
+            provenance["source_time_range"] = source_time_range
+        if item.get("cursor") not in (None, "", [], {}):
+            provenance["cursor"] = item.get("cursor")
+        predecessor_ids = coerce_strings(item.get("possible_predecessor_ids"), lowercase=True, limit=24)
+        successor_ids = coerce_strings(item.get("possible_successor_ids"), lowercase=True, limit=24)
+        if predecessor_ids or successor_ids:
+            cursor = provenance.get("cursor") if isinstance(provenance.get("cursor"), dict) else {}
+            provenance["cursor"] = compact_dict({**cursor, "possible_predecessor_ids": predecessor_ids, "possible_successor_ids": successor_ids})
+        provenance = compact_dict(provenance)
 
         return {
             "id": first_nonempty(item.get("id")),
@@ -588,6 +700,7 @@ class AlexandriaMcpBridge:
             query,
             limit=safe_int(args.get("limit"), 10, minimum=1, maximum=50),
             include_text=bool(args.get("include_text", False)),
+            filters=clean_filters(args),
         )
 
     def _list_memories(self, args: dict[str, Any]) -> dict[str, Any]:
@@ -595,6 +708,7 @@ class AlexandriaMcpBridge:
             limit=safe_int(args.get("limit"), 25, minimum=1, maximum=100),
             offset=safe_int(args.get("offset"), 0, minimum=0, maximum=1_000_000),
             include_text=bool(args.get("include_text", False)),
+            filters=clean_filters(args),
         )
 
     def _get_proof(self, args: dict[str, Any]) -> dict[str, Any]:

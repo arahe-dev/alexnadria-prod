@@ -83,6 +83,76 @@ def test_mcp_initialize_and_tool_flow_with_bearer(tmp_path) -> None:
         stop_server(server)
 
 
+def test_mcp_import_uses_content_neutral_provenance_and_filters(tmp_path) -> None:
+    server, base_url = start_mcp(tmp_path)
+    try:
+        imported = rpc(
+            f"{base_url}/mcp",
+            "tools/call",
+            {
+                "name": "alexandria_import_memories",
+                "arguments": {
+                    "agent": "pi",
+                    "source_client": "pi-coding-agent",
+                    "source_agent_version": "test-version",
+                    "import_mode": "manual",
+                    "approval_mode": "user_approved",
+                    "conversation_title": "Telemetry smoke",
+                    "items": [
+                        {
+                            "text": "Content-neutral telemetry belongs in provenance rather than semantic tags.",
+                            "tags": ["manual-tag"],
+                            "aliases": ["neutral telemetry smoke"],
+                            "cursor": {"role": "follow_up", "basis": "explicit", "confidence": "explicit"},
+                        }
+                    ],
+                },
+            },
+            token="test-token",
+        )["result"]["structuredContent"]
+
+        listed = rpc(
+            f"{base_url}/mcp",
+            "tools/call",
+            {
+                "name": "alexandria_list_memories",
+                "arguments": {
+                    "source_agent": "pi",
+                    "source_client": "pi-coding-agent",
+                    "import_mode": "manual",
+                    "approval_mode": "user_approved",
+                    "limit": 5,
+                },
+            },
+            token="test-token",
+        )["result"]["structuredContent"]
+        assert listed["total"] == 1
+        item = listed["items"][0]
+        assert item["id"] == imported["ids"][0]
+        assert "alexandria_import" not in item["tags"]
+        assert "agent:pi" not in item["tags"]
+        assert "conversation" not in item["tags"]
+        assert item["provenance"]["source_agent"] == "pi"
+        assert item["provenance"]["source_client"] == "pi-coding-agent"
+        assert item["provenance"]["source_agent_version"] == "test-version"
+        assert item["provenance"]["import_id"] == imported["import_id"]
+        assert item["provenance"]["imported_at"] == imported["imported_at"]
+        assert item["provenance"]["cursor"]["role"] == "follow_up"
+
+        found = rpc(
+            f"{base_url}/mcp",
+            "tools/call",
+            {
+                "name": "alexandria_search_memories",
+                "arguments": {"query": "neutral telemetry smoke", "source_agent": "pi", "limit": 1},
+            },
+            token="test-token",
+        )["result"]["structuredContent"]
+        assert found["items"][0]["id"] == imported["ids"][0]
+    finally:
+        stop_server(server)
+
+
 def test_mcp_path_secret_allows_chatgpt_style_no_header_endpoint(tmp_path) -> None:
     server, base_url = start_mcp(tmp_path)
     try:

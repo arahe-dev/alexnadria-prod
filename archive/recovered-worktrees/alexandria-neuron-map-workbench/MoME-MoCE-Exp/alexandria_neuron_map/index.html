@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Alexandria Neuron Map</title>
+    <link rel="icon" href="/assets/alexandria/svg/alexandria-favicon.svg" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="brand">
+        <img src="/assets/alexandria/svg/alexandria-wordmark-primary.svg" alt="Alexandria" />
+        <span class="brand-divider"></span>
+        <span class="workspace-name">Neuron Map</span>
+      </div>
+      <div class="connection-strip">
+        <span id="statusDot" class="status-dot"></span>
+        <span id="statusText">Offline</span>
+        <input id="apiBaseInput" aria-label="Hook service URL" spellcheck="false" />
+        <button id="saveApiButton">Save</button>
+        <button id="refreshButton" class="primary">Refresh</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="rail left-rail">
+        <section class="tool-block">
+          <div class="block-head">
+            <h2>Project</h2>
+            <span id="memoryTotal" class="counter">0</span>
+          </div>
+          <select id="projectFilter">
+            <option value="alexandria">Alexandria</option>
+            <option value="all">All projects</option>
+          </select>
+          <div class="inline-row compact-row">
+            <input id="newProjectName" placeholder="New project" />
+            <button id="createProjectButton">Add</button>
+          </div>
+          <label for="searchInput">Search</label>
+          <div class="inline-row">
+            <input id="searchInput" placeholder="briefing, route proof, mcp" />
+            <button id="searchButton">Find</button>
+          </div>
+          <div id="typeFilters" class="type-filter" aria-label="Neuron type filters"></div>
+        </section>
+
+        <section class="tool-block">
+          <div class="block-head">
+            <h2>Inbox</h2>
+            <span id="inboxStatus" class="subtle">idle</span>
+          </div>
+          <div id="dropZone" class="drop-zone">
+            <textarea id="inboxText" placeholder="Paste a note, link, agent update, code fragment, or chat checkpoint."></textarea>
+          </div>
+          <div class="inline-row">
+            <button id="classifyButton">Classify</button>
+            <button id="admitButton" class="primary">Admit</button>
+          </div>
+          <pre id="candidatePreview" class="json-box small">{}</pre>
+        </section>
+
+        <section class="tool-block">
+          <div class="block-head">
+            <h2>Links</h2>
+            <span id="selectionCount" class="counter">0</span>
+          </div>
+          <select id="edgeRelation">
+            <option value="related_to">related_to</option>
+            <option value="supports">supports</option>
+            <option value="supersedes">supersedes</option>
+            <option value="depends_on">depends_on</option>
+            <option value="produced_by_agent">produced_by_agent</option>
+            <option value="checkpoint_for">checkpoint_for</option>
+          </select>
+          <div class="inline-row">
+            <button id="linkButton">Link</button>
+            <button id="unlinkButton">Unlink</button>
+          </div>
+          <div class="inline-row">
+            <button id="selectNeighborsButton">Neighbors</button>
+            <button id="copyGraphButton">Export</button>
+          </div>
+          <div id="edgeList" class="edge-list"></div>
+        </section>
+      </aside>
+
+      <section class="map-stage" aria-label="Neuron map">
+        <div class="map-toolbar">
+          <div>
+            <strong id="mapTitle">Alexandria Project Map</strong>
+            <span id="mapSubtitle">memory projection</span>
+          </div>
+          <div class="toolbar-actions">
+            <button id="zoomOutButton" title="Zoom out" aria-label="Zoom out">-</button>
+            <span id="zoomLabel" class="zoom-pill">100%</span>
+            <button id="zoomInButton" title="Zoom in" aria-label="Zoom in">+</button>
+            <button id="actualSizeButton" title="Actual size">1:1</button>
+            <button id="fitButton" title="Fit graph">Fit</button>
+            <button id="focusSelectionButton" title="Focus selection">Focus</button>
+            <button id="saveLayoutButton" title="Save layout">Save</button>
+            <button id="clearLayoutButton" title="Reset layout">Reset</button>
+          </div>
+        </div>
+        <svg id="mapSvg" class="map-svg" viewBox="0 0 1200 780" role="img" aria-label="Interactive neuron graph">
+          <g id="edgesLayer" aria-hidden="true"></g>
+          <g id="nodesLayer"></g>
+        </svg>
+        <svg id="minimapSvg" class="minimap" viewBox="0 0 1200 780" aria-label="Mini map"></svg>
+      </section>
+
+      <aside class="rail right-rail">
+        <section class="tool-block detail-block">
+          <div class="block-head">
+            <h2>Neuron</h2>
+            <span id="selectedType" class="pill">none</span>
+          </div>
+          <h3 id="selectedTitle">No selection</h3>
+          <p id="selectedSummary" class="summary-text">Select a node from the map.</p>
+          <div id="selectedMeta" class="meta-grid"></div>
+          <div id="tagList" class="tag-list"></div>
+          <pre id="provenanceBox" class="json-box small">{}</pre>
+        </section>
+
+        <section class="tool-block">
+          <div class="block-head">
+            <h2>Briefing</h2>
+            <span id="routeIdLabel" class="pill">no route</span>
+          </div>
+          <textarea id="briefingQuery" rows="3">Build a handoff packet for the selected Alexandria neurons.</textarea>
+          <div class="inline-row">
+            <button id="briefingButton" class="primary">Generate</button>
+            <button id="copyBriefingButton">Copy</button>
+          </div>
+          <div id="briefingOutput" class="briefing-output"></div>
+          <div class="feedback-row">
+            <select id="feedbackRating" aria-label="Briefing feedback rating">
+              <option value="useful">useful</option>
+              <option value="wrong">wrong</option>
+              <option value="missed">missed</option>
+              <option value="stale">stale</option>
+              <option value="private">private</option>
+              <option value="neutral">neutral</option>
+            </select>
+            <button id="feedbackButton">Feedback</button>
+          </div>
+          <details>
+            <summary>Route proof</summary>
+            <pre id="routeProofBox" class="json-box">{}</pre>
+          </details>
+        </section>
+
+        <section class="tool-block">
+          <div class="block-head">
+            <h2>Agent</h2>
+            <span id="agentMode" class="pill">OpenCode</span>
+          </div>
+          <select id="agentTemplate">
+            <option value="cleanup">PR cleanup</option>
+            <option value="build">Feature build</option>
+            <option value="review">Review</option>
+            <option value="research">Research</option>
+          </select>
+          <select id="agentProviderSelect" aria-label="Agent runner">
+            <option value="opencode:deepseek-v4-flash">OpenCode / DeepSeek V4 Flash</option>
+            <option value="opencode:minimax-2.7">OpenCode / MiniMax 2.7</option>
+            <option value="codex:gpt-5.5">Codex / GPT-5.5</option>
+            <option value="chatgpt:gpt-5.5">ChatGPT / GPT-5.5</option>
+          </select>
+          <div class="inline-row">
+            <button id="agentPromptButton">Prepare</button>
+            <button id="copyAgentPromptButton">Copy</button>
+          </div>
+          <div class="inline-row">
+            <button id="startAgentButton" class="primary">Start</button>
+            <button id="pauseAgentButton">Pause</button>
+            <button id="completeAgentButton">Done</button>
+          </div>
+          <textarea id="agentPrompt" rows="8" spellcheck="false"></textarea>
+          <div id="agentRunsList" class="run-list"></div>
+        </section>
+
+        <section class="tool-block">
+          <div class="block-head">
+            <h2>Checkpoint</h2>
+            <span id="checkpointCount" class="counter">0</span>
+          </div>
+          <div class="inline-row">
+            <button id="checkpointButton">Save</button>
+            <button id="resumePacketButton">Resume</button>
+          </div>
+          <textarea id="resumePacket" rows="7" spellcheck="false"></textarea>
+          <div id="checkpointList" class="run-list"></div>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="event-log">
+      <span>Log</span>
+      <div id="logEntries"></div>
+    </footer>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

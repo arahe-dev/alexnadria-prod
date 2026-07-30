@@ -8,6 +8,7 @@ Local CLI-first harness for Alexandria context admission.
 - [Browsable system map](docs/wiki.html) - standalone HTML version of the system map
 - [Implementation specification](IMPLEMENTATION_SPEC.md) - v0 scope and stack decisions
 - [Pre-frontend production plan](PRE_FRONTEND_PRODUCTION_PLAN.md) - production-hardening roadmap
+- [Recovered Ivy worktrees](archive/recovered-worktrees/README.md) - portable snapshots of the original Alexandria and D-ACCA worktrees
 
 This repository implements the plan-v2 CLI MVP spine:
 

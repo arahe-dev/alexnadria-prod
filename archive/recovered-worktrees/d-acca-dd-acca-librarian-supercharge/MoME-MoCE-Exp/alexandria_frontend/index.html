@@ -1,0 +1,866 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alexandria — AI Memory & Context Engine</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<!-- ============================================
+     Header
+     ============================================ -->
+<header class="site-header">
+  <div class="header-bar">
+    <!-- Logo -->
+    <div class="logo">
+      <img
+        src="../assets/alexandria/svg/alexandria-wordmark-primary.svg"
+        onerror="this.src='../assets/alexandria/png/alexandria-wordmark-primary.png'; this.onerror=null;"
+        alt="Alexandria"
+      />
+    </div>
+
+    <!-- Divider -->
+    <div class="logo-divider"></div>
+
+    <!-- Search -->
+    <div class="header-search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input type="text" placeholder="Ask anything or search your memory…" />
+      <span class="search-kbd">⌘ K</span>
+    </div>
+
+    <!-- Nav -->
+    <nav class="header-nav">
+      <a href="#memory" class="nav-pill active">Memory</a>
+      <a href="#context" class="nav-pill">Context</a>
+      <a href="#sources" class="nav-pill">Sources</a>
+      <a href="#recall" class="nav-pill">Recall</a>
+    </nav>
+
+    <!-- Avatar -->
+    <div class="header-avatar">A</div>
+  </div>
+</header>
+
+<!-- ============================================
+     Main
+     ============================================ -->
+<main class="container" style="padding-top: 24px; padding-bottom: 24px;">
+
+  <!-- Top dashboard area -->
+  <div class="main-grid" style="margin-bottom: 40px;">
+
+    <!-- Left column -->
+    <div class="space-y-6">
+      <div>
+        <h1 style="font-family: Georgia, 'Times New Roman', serif; font-size: 32px; font-weight: 700; line-height: 1.15; color: #121214;">Give any AI the right memory.</h1>
+        <p class="text-sm text-ink-secondary leading-relaxed" style="margin-top: 12px;">
+          Alexandria recalls verified context, shows why it matters, and lets you decide what an agent can use.
+        </p>
+      </div>
+
+      <div class="card space-y-3">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <svg class="shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4A7C59" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+            <span class="text-sm font-medium text-ink">Confidence 92%</span>
+          </div>
+          <span class="badge badge-success">High</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <svg class="shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2A2A2F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></svg>
+            <span class="text-sm font-medium text-ink">Sources 5</span>
+          </div>
+          <span class="badge badge-success">Verified</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <svg class="shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2A2A2F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+            <span class="text-sm font-medium text-ink">Stale warning 0</span>
+          </div>
+          <span class="badge badge-success">None</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center dashboard -->
+    <div>
+      <div class="mode-toggle mb-4">
+        <button id="btn-simple" class="mode-btn" onclick="setMode('simple')">Simple Mode</button>
+        <button id="btn-advanced" class="mode-btn active" onclick="setMode('advanced')">Advanced Mode</button>
+      </div>
+
+      <!-- Simple Dashboard -->
+      <div id="dashboard-simple" class="card space-y-6" style="display: none;">
+        <div class="flex items-center gap-3">
+          <div style="width:40px;height:40px;border-radius:50%;background:#F6F4EF;display:flex;align-items:center;justify-content:center;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#121214" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          </div>
+          <div>
+            <h3 class="text-ink font-semibold" style="font-size:16px;">Ask Alexandria</h3>
+            <p class="text-sm text-ink-secondary">Type a question or task to get started</p>
+          </div>
+        </div>
+        <div class="card-subtle text-sm text-ink-secondary" style="padding:14px 18px;">
+          Ship the v2 analytics dashboard for our AI agent product.
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div class="card" style="padding:12px;"><p class="text-sm font-semibold text-ink">Recall</p><p class="text-xs text-ink-secondary mt-1">Find relevant memory</p></div>
+          <div class="card" style="padding:12px;"><p class="text-sm font-semibold text-ink">Build packet</p><p class="text-xs text-ink-secondary mt-1">Assemble context</p></div>
+          <div class="card" style="padding:12px;"><p class="text-sm font-semibold text-ink">Verify</p><p class="text-xs text-ink-secondary mt-1">Review &amp; approve</p></div>
+        </div>
+      </div>
+
+      <!-- Advanced Dashboard -->
+      <div id="dashboard-advanced" class="space-y-4">
+
+        <!-- Command Panel -->
+        <div class="card">
+          <p class="text-2xs font-semibold text-ink-secondary uppercase tracking-wide">Command</p>
+          <div class="card-subtle mt-2 text-sm text-ink" style="padding:14px 18px;">Ship the v2 analytics dashboard for our AI agent product.</div>
+          <div class="flex flex-wrap gap-2 mt-3">
+            <button class="btn btn-secondary" style="border-radius:9999px;">What did we decide about auth?</button>
+            <button class="btn btn-secondary" style="border-radius:9999px;">Show recent decisions</button>
+            <button class="btn btn-secondary" style="border-radius:9999px;">Why was this included?</button>
+          </div>
+        </div>
+
+        <!-- Metrics Row -->
+        <div class="metric-grid">
+          <div class="metric-card">
+            <div class="metric-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg> Admissible packet</div>
+            <p class="metric-value">18.7 KB</p>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> Confidence</div>
+            <p class="metric-value">92%</p>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> Fresh items</div>
+            <p class="metric-value">2,136</p>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Stale items</div>
+            <p class="metric-value">23</p>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg> Trusted sources</div>
+            <p class="metric-value">128</p>
+          </div>
+        </div>
+
+        <!-- Memory Overview -->
+        <div class="card">
+          <p class="text-sm font-semibold text-ink">Memory Overview</p>
+          <div class="stat-grid mt-3">
+            <div class="stat-item">
+              <div class="stat-item-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg> Preferences</div>
+              <p class="stat-item-value">142</p>
+            </div>
+            <div class="stat-item">
+              <div class="stat-item-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg> Aliases</div>
+              <p class="stat-item-value">18</p>
+            </div>
+            <div class="stat-item">
+              <div class="stat-item-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg> Projects</div>
+              <p class="stat-item-value">9</p>
+            </div>
+            <div class="stat-item">
+              <div class="stat-item-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg> Policies</div>
+              <p class="stat-item-value">12</p>
+            </div>
+            <div class="stat-item">
+              <div class="stat-item-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z"/><path d="M15 3v6h6"/></svg> Notes</div>
+              <p class="stat-item-value">2,661</p>
+            </div>
+            <div class="stat-item highlight">
+              <div class="stat-item-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></svg> Total</div>
+              <p class="stat-item-value">2,842</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Context Packet Preview -->
+        <div class="card">
+          <p class="text-sm font-semibold text-ink">Context Packet Preview</p>
+          <div class="mt-3 space-y-2 text-sm">
+            <div class="flex justify-between"><span class="text-ink-secondary">Current objective</span><span class="font-medium text-ink text-right">Ship the v2 analytics dashboard</span></div>
+            <div class="flex justify-between"><span class="text-ink-secondary">Relevant memory</span><span class="font-medium text-ink">9 items</span></div>
+            <div class="flex justify-between"><span class="text-ink-secondary">Trusted sources</span><span class="font-medium text-ink">6 items</span></div>
+            <div class="flex justify-between"><span class="text-ink-secondary">Policy constraints</span><span class="font-medium text-ink">4 items</span></div>
+          </div>
+          <button class="btn btn-primary mt-4">
+            Open Context
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+        </div>
+
+        <!-- Route Proof -->
+        <div class="card">
+          <p class="text-sm font-semibold text-ink">Route Proof (D-ACCA)</p>
+          <div class="timeline mt-3">
+            <div class="timeline-item">
+              <div class="timeline-dot"><div class="timeline-dot-inner"></div></div>
+              <p class="timeline-title">Ingest <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg> 38 items received</p>
+            </div>
+            <div class="timeline-item">
+              <div class="timeline-dot"><div class="timeline-dot-inner"></div></div>
+              <p class="timeline-title">Route <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg> 35 → 14 candidates</p>
+              <p class="timeline-detail">Filtered by relevance &amp; policy</p>
+            </div>
+            <div class="timeline-item">
+              <div class="timeline-dot"><div class="timeline-dot-inner"></div></div>
+              <p class="timeline-title">Evaluate <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg> 14 → 9 admissible</p>
+              <p class="timeline-detail">Scored and ranked</p>
+            </div>
+            <div class="timeline-item">
+              <div class="timeline-dot"><div class="timeline-dot-inner"></div></div>
+              <p class="timeline-title">Assemble <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg> Packet built (18.7 KB)</p>
+              <p class="timeline-detail">Within budget</p>
+            </div>
+            <div class="timeline-item">
+              <div class="timeline-dot">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
+              </div>
+              <p class="timeline-title">Output <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg> Proof generated</p>
+              <p class="timeline-detail">Verifiable trace ready</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sources Provenance -->
+        <div class="card">
+          <p class="text-sm font-semibold text-ink">Sources Provenance</p>
+          <div class="mt-3 space-y-2">
+            <div class="flex items-center gap-3 card-subtle" style="padding:10px 14px;">
+              <svg class="shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2A2A2F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+              <span class="text-sm font-medium text-ink flex-1 truncate">productPRD.md</span>
+              <span class="text-xs text-ink-secondary hidden sm:inline">Docs</span>
+              <span class="badge badge-success">Verified</span>
+              <span class="text-xs text-ink-secondary hidden md:inline md:w-16 md:text-right">2m ago</span>
+            </div>
+            <div class="flex items-center gap-3 card-subtle" style="padding:10px 14px;">
+              <svg class="shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2A2A2F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+              <span class="text-sm font-medium text-ink flex-1 truncate">design-system.md</span>
+              <span class="text-xs text-ink-secondary hidden sm:inline">Docs</span>
+              <span class="badge badge-success">Verified</span>
+              <span class="text-xs text-ink-secondary hidden md:inline md:w-16 md:text-right">6m ago</span>
+            </div>
+            <div class="flex items-center gap-3 card-subtle" style="padding:10px 14px;">
+              <svg class="shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2A2A2F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+              <span class="text-sm font-medium text-ink flex-1 truncate">sprint-plan.md</span>
+              <span class="text-xs text-ink-secondary hidden sm:inline">Docs</span>
+              <span class="badge badge-success">Verified</span>
+              <span class="text-xs text-ink-secondary hidden md:inline md:w-16 md:text-right">18m ago</span>
+            </div>
+            <div class="flex items-center gap-3 card-subtle" style="padding:10px 14px;">
+              <svg class="shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2A2A2F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
+              <span class="text-sm font-medium text-ink flex-1 truncate">#eng-standup</span>
+              <span class="text-xs text-ink-secondary hidden sm:inline">Slack</span>
+              <span class="badge badge-success">Verified</span>
+              <span class="text-xs text-ink-secondary hidden md:inline md:w-16 md:text-right">1h ago</span>
+            </div>
+            <div class="flex items-center gap-3 card-subtle" style="padding:10px 14px;">
+              <svg class="shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2A2A2F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+              <span class="text-sm font-medium text-ink flex-1 truncate">analytics.py</span>
+              <span class="text-xs text-ink-secondary hidden sm:inline">GitHub</span>
+              <span class="badge badge-success">Verified</span>
+              <span class="text-xs text-ink-secondary hidden md:inline md:w-16 md:text-right">2h ago</span>
+            </div>
+          </div>
+          <button class="btn btn-amber mt-3">View all sources</button>
+        </div>
+
+        <!-- Recent Recall Activity -->
+        <div class="card">
+          <p class="text-sm font-semibold text-ink">Recent Recall Activity</p>
+          <div class="flex gap-3 overflow-x-auto pb-1 mt-3">
+            <div class="card-subtle shrink-0" style="min-width:220px;max-width:260px;padding:14px;">
+              <p class="text-xs font-medium text-amber">Remembered preference</p>
+              <p class="text-sm text-ink mt-1 leading-snug">PowerShell over bash</p>
+              <p class="text-xs text-ink-secondary mt-2">2m ago</p>
+            </div>
+            <div class="card-subtle shrink-0" style="min-width:220px;max-width:260px;padding:14px;">
+              <p class="text-xs font-medium text-amber">Correction accepted</p>
+              <p class="text-sm text-ink mt-1 leading-snug">Use Node 20 LTS</p>
+              <p class="text-xs text-ink-secondary mt-2">15m ago</p>
+            </div>
+            <div class="card-subtle shrink-0" style="min-width:220px;max-width:260px;padding:14px;">
+              <p class="text-xs font-medium text-amber">Fact confirmed</p>
+              <p class="text-sm text-ink mt-1 leading-snug">Project repo is alexandria/engine</p>
+              <p class="text-xs text-ink-secondary mt-2">1h ago</p>
+            </div>
+            <div class="card-subtle shrink-0" style="min-width:220px;max-width:260px;padding:14px;">
+              <p class="text-xs font-medium text-amber">Forget request</p>
+              <p class="text-sm text-ink mt-1 leading-snug">Old deployment token</p>
+              <p class="text-xs text-ink-secondary mt-2">3h ago</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right mobile preview -->
+    <div class="mobile-preview">
+      <div class="phone-frame">
+        <div class="phone-notch"></div>
+        <div class="phone-screen">
+          <div class="flex items-center justify-between" style="margin-bottom:10px;">
+            <span style="font-family:Georgia,'Times New Roman',serif;font-size:14px;font-weight:700;color:#121214;">Alexandria</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#121214" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></svg>
+          </div>
+          <div class="flex items-center gap-2" style="border:1px solid #D8D4CC;border-radius:8px;background:#FFFFFF;padding:8px 12px;margin-bottom:10px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2A2A2F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <span class="text-xs text-ink-secondary truncate">Search your memory…</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2" style="margin-bottom:10px;">
+            <div style="border:1px solid #D8D4CC;border-radius:6px;background:#FFFFFF;padding:8px 0;text-align:center;font-size:10px;font-weight:500;color:#121214;">Memory</div>
+            <div style="border:1px solid #D8D4CC;border-radius:6px;background:#FFFFFF;padding:8px 0;text-align:center;font-size:10px;font-weight:500;color:#121214;">Context</div>
+            <div style="border:1px solid #D8D4CC;border-radius:6px;background:#FFFFFF;padding:8px 0;text-align:center;font-size:10px;font-weight:500;color:#121214;">Sources</div>
+          </div>
+          <div class="grid grid-cols-2 gap-2" style="margin-bottom:10px;">
+            <div style="border:1px solid #D8D4CC;border-radius:6px;background:#FFFFFF;padding:8px;">
+              <p class="text-2xs text-ink-secondary">Packet</p>
+              <p class="text-sm font-semibold text-ink">18.7 KB</p>
+            </div>
+            <div style="border:1px solid #D8D4CC;border-radius:6px;background:#FFFFFF;padding:8px;">
+              <p class="text-2xs text-ink-secondary">Confidence</p>
+              <p class="text-sm font-semibold text-ink">92%</p>
+            </div>
+          </div>
+          <div style="border:1px solid #D8D4CC;border-radius:6px;background:#FFFFFF;padding:10px;margin-bottom:10px;">
+            <p class="text-2xs font-semibold text-ink">Context Preview</p>
+            <p class="text-2xs text-ink-secondary mt-1">Ship the v2 analytics dashboard</p>
+            <div class="flex gap-2 mt-2">
+              <span class="badge badge-success" style="font-size:9px;padding:2px 6px;">6 sources</span>
+              <span class="badge badge-muted" style="font-size:9px;padding:2px 6px;">4 policies</span>
+            </div>
+          </div>
+          <div style="border:1px solid #D8D4CC;border-radius:6px;background:#FFFFFF;padding:10px;margin-bottom:10px;">
+            <p class="text-2xs font-semibold text-ink">Route Proof</p>
+            <div class="mt-2 space-y-2">
+              <div class="flex items-center gap-1.5">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#C98A2E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
+                <span class="text-2xs text-ink font-medium">Ingest</span>
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#D8D4CC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                <span class="text-2xs text-ink-secondary truncate">38 items</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#C98A2E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
+                <span class="text-2xs text-ink font-medium">Route</span>
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#D8D4CC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                <span class="text-2xs text-ink-secondary truncate">35→14</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#C98A2E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
+                <span class="text-2xs text-ink font-medium">Evaluate</span>
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#D8D4CC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                <span class="text-2xs text-ink-secondary truncate">14→9</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#C98A2E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
+                <span class="text-2xs text-ink font-medium">Assemble</span>
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#D8D4CC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                <span class="text-2xs text-ink-secondary truncate">18.7 KB</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#C98A2E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
+                <span class="text-2xs text-ink font-medium">Output</span>
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#D8D4CC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                <span class="text-2xs text-ink-secondary truncate">Proof ready</span>
+              </div>
+            </div>
+          </div>
+          <div style="border:1px solid #D8D4CC;border-radius:6px;background:#FFFFFF;padding:10px;margin-bottom:10px;">
+            <p class="text-2xs font-semibold text-ink">Sources</p>
+            <div class="mt-2 space-y-1.5">
+              <div class="flex items-center gap-1.5">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#2A2A2F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+                <span class="text-2xs text-ink truncate flex-1">productPRD.md</span>
+                <span class="text-2xs text-success">Verified</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#2A2A2F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+                <span class="text-2xs text-ink truncate flex-1">design-system.md</span>
+                <span class="text-2xs text-success">Verified</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#2A2A2F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+                <span class="text-2xs text-ink truncate flex-1">sprint-plan.md</span>
+                <span class="text-2xs text-success">Verified</span>
+              </div>
+            </div>
+          </div>
+          <div class="flex gap-2">
+            <button class="flex-1 flex items-center justify-center gap-1" style="border-radius:6px;background:#121214;color:#fff;padding:8px 0;font-size:10px;font-weight:500;">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg> Use
+            </button>
+            <button class="flex-1 flex items-center justify-center gap-1" style="border-radius:6px;border:1px solid #D8D4CC;background:#fff;color:#2A2A2F;padding:8px 0;font-size:10px;font-weight:500;">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3"/></svg> Reject
+            </button>
+            <button class="flex-1 flex items-center justify-center gap-1" style="border-radius:6px;border:1px solid #D8D4CC;background:#fff;color:#B8860B;padding:8px 0;font-size:10px;font-weight:500;">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> Stale
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================
+       Memory Section
+       ============================================ -->
+  <section id="memory" class="scroll-mt-28 space-y-10">
+    <div class="space-y-4">
+      <h2 class="section-title">Memory — What Alexandria remembers</h2>
+      <div class="mode-toggle">
+        <button class="mode-btn active">Stored facts</button>
+        <button class="mode-btn">Aliases</button>
+        <button class="mode-btn">Clusters</button>
+        <button class="mode-btn">Freshness</button>
+        <button class="mode-btn">Stale warning</button>
+      </div>
+      <div class="card" style="padding:0;overflow:hidden;">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Fact</th>
+                <th>Type</th>
+                <th>Cluster</th>
+                <th>Freshness</th>
+                <th>Last seen</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="text-ink font-medium">Prefers PowerShell over bash</td>
+                <td class="text-ink-secondary">Preference</td>
+                <td><span class="badge badge-muted">DevEnv</span></td>
+                <td><span class="badge badge-success"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;margin-right:2px;"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> Fresh</span></td>
+                <td class="text-ink-secondary flex items-center gap-1"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> 2m ago</td>
+              </tr>
+              <tr>
+                <td class="text-ink font-medium">Uses Node.js 20 LTS</td>
+                <td class="text-ink-secondary">Preference</td>
+                <td><span class="badge badge-muted">DevEnv</span></td>
+                <td><span class="badge badge-success"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;margin-right:2px;"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> Fresh</span></td>
+                <td class="text-ink-secondary flex items-center gap-1"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> 15m ago</td>
+              </tr>
+              <tr>
+                <td class="text-ink font-medium">Main repo: alexandria/engine</td>
+                <td class="text-ink-secondary">Fact</td>
+                <td><span class="badge badge-muted">Project</span></td>
+                <td><span class="badge badge-success"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;margin-right:2px;"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> Fresh</span></td>
+                <td class="text-ink-secondary flex items-center gap-1"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> 1h ago</td>
+              </tr>
+              <tr>
+                <td class="text-ink font-medium">Deployed on AWS us-east-1</td>
+                <td class="text-ink-secondary">Fact</td>
+                <td><span class="badge badge-muted">Infra</span></td>
+                <td><span class="badge badge-success"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;margin-right:2px;"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> Fresh</span></td>
+                <td class="text-ink-secondary flex items-center gap-1"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> 3h ago</td>
+              </tr>
+              <tr>
+                <td class="text-ink font-medium">Never share API keys</td>
+                <td class="text-ink-secondary">Policy</td>
+                <td><span class="badge badge-muted">Security</span></td>
+                <td><span class="badge badge-success"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;margin-right:2px;"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> Fresh</span></td>
+                <td class="text-ink-secondary flex items-center gap-1"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> 1d ago</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Context Section -->
+    <div id="context" class="scroll-mt-28 space-y-4">
+      <h2 class="section-title">Context — What gets injected</h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="md:col-span-2 card">
+          <h3 class="text-sm font-semibold text-ink">Admissible Context Packet</h3>
+          <ul class="mt-3 space-y-2">
+            <li class="flex items-start gap-2 text-sm text-ink">
+              <svg class="shrink-0 mt-0.5" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4A7C59" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
+              Stack: Next.js 14, App Router, TypeScript, Tailwind, Vercel
+            </li>
+            <li class="flex items-start gap-2 text-sm text-ink">
+              <svg class="shrink-0 mt-0.5" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4A7C59" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
+              Data: Postgres (Neon) with Drizzle ORM
+            </li>
+            <li class="flex items-start gap-2 text-sm text-ink">
+              <svg class="shrink-0 mt-0.5" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4A7C59" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
+              UI: shadcn/ui + Radix primitives
+            </li>
+            <li class="flex items-start gap-2 text-sm text-ink">
+              <svg class="shrink-0 mt-0.5" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4A7C59" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
+              Testing: Playwright for E2E
+            </li>
+            <li class="flex items-start gap-2 text-sm text-ink">
+              <svg class="shrink-0 mt-0.5" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4A7C59" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
+              Repo: github.com/your-org/agent-dashboard
+            </li>
+          </ul>
+        </div>
+        <div class="card space-y-3">
+          <h3 class="text-sm font-semibold text-ink">Packet Summary</h3>
+          <div class="space-y-2 text-sm">
+            <div class="flex justify-between">
+              <span class="text-ink-secondary flex items-center gap-1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg> Size</span>
+              <span class="font-medium text-ink">18.7 KB</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-ink-secondary flex items-center gap-1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg> Confidence</span>
+              <span class="font-medium text-ink">92%</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-ink-secondary flex items-center gap-1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg> Admitted</span>
+              <span class="font-medium text-success">9/14</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-ink-secondary flex items-center gap-1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg> Excluded</span>
+              <span class="font-medium text-ink-secondary">5 items</span>
+            </div>
+          </div>
+          <div class="card-subtle">
+            <p class="text-2xs font-semibold text-ink-secondary uppercase tracking-wide mb-1">Why excluded</p>
+            <p class="text-xs text-ink-secondary">stale, low relevance, policy blocked</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sources Section -->
+    <div id="sources" class="scroll-mt-28 space-y-4">
+      <h2 class="section-title">Sources — Provenance &amp; trusted inputs</h2>
+      <div class="mode-toggle">
+        <button class="mode-btn active">Files</button>
+        <button class="mode-btn">Logs</button>
+        <button class="mode-btn">Docs</button>
+        <button class="mode-btn">Conversations</button>
+        <button class="mode-btn">Repo</button>
+      </div>
+      <div class="card" style="padding:0;overflow:hidden;">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Source</th>
+                <th>Type</th>
+                <th>Status</th>
+                <th>Last seen</th>
+                <th>Route notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <div class="flex items-center gap-2">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2A2A2F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+                    <span class="font-medium text-ink">productPRD.md</span>
+                  </div>
+                </td>
+                <td class="text-ink-secondary">Docs</td>
+                <td><span class="badge badge-success"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;margin-right:2px;"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> Verified</span></td>
+                <td class="text-ink-secondary">2m ago</td>
+                <td class="text-ink-secondary">High relevance</td>
+              </tr>
+              <tr>
+                <td>
+                  <div class="flex items-center gap-2">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2A2A2F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+                    <span class="font-medium text-ink">design-system.md</span>
+                  </div>
+                </td>
+                <td class="text-ink-secondary">Docs</td>
+                <td><span class="badge badge-success"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;margin-right:2px;"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> Verified</span></td>
+                <td class="text-ink-secondary">6m ago</td>
+                <td class="text-ink-secondary">Style context</td>
+              </tr>
+              <tr>
+                <td>
+                  <div class="flex items-center gap-2">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2A2A2F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+                    <span class="font-medium text-ink">sprint-plan.md</span>
+                  </div>
+                </td>
+                <td class="text-ink-secondary">Docs</td>
+                <td><span class="badge badge-success"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;margin-right:2px;"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> Verified</span></td>
+                <td class="text-ink-secondary">18m ago</td>
+                <td class="text-ink-secondary">Timeline anchor</td>
+              </tr>
+              <tr>
+                <td>
+                  <div class="flex items-center gap-2">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2A2A2F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
+                    <span class="font-medium text-ink">#eng-standup</span>
+                  </div>
+                </td>
+                <td class="text-ink-secondary">Slack</td>
+                <td><span class="badge badge-success"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;margin-right:2px;"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> Verified</span></td>
+                <td class="text-ink-secondary">1h ago</td>
+                <td class="text-ink-secondary">Recent decisions</td>
+              </tr>
+              <tr>
+                <td>
+                  <div class="flex items-center gap-2">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2A2A2F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+                    <span class="font-medium text-ink">analytics.py</span>
+                  </div>
+                </td>
+                <td class="text-ink-secondary">GitHub</td>
+                <td><span class="badge badge-success"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;margin-right:2px;"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> Verified</span></td>
+                <td class="text-ink-secondary">2h ago</td>
+                <td class="text-ink-secondary">Data layer ref</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Recall Section -->
+    <div id="recall" class="scroll-mt-28 space-y-4">
+      <h2 class="section-title">Recall — Feedback loop</h2>
+      <div class="mode-toggle">
+        <button class="mode-btn active">Activity</button>
+        <button class="mode-btn">Corrections</button>
+        <button class="mode-btn">Confirmations</button>
+        <button class="mode-btn">Forgets</button>
+      </div>
+      <div class="card" style="padding:0;overflow:hidden;">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Status</th>
+                <th>Description</th>
+                <th>Time</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="badge badge-success"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;margin-right:2px;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg> Confirmed</span></td>
+                <td class="text-ink">Remembered preference: PowerShell over bash</td>
+                <td class="text-ink-secondary">2m ago</td>
+                <td><button class="btn btn-primary">Keep</button></td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-warning"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;margin-right:2px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> Corrected</span></td>
+                <td class="text-ink">Correction accepted: Use Node 20 LTS</td>
+                <td class="text-ink-secondary">15m ago</td>
+                <td><button class="btn btn-primary">Keep</button></td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-success"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;margin-right:2px;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg> Confirmed</span></td>
+                <td class="text-ink">Fact confirmed: Project repo is alexandria/engine</td>
+                <td class="text-ink-secondary">1h ago</td>
+                <td><button class="btn btn-primary">Keep</button></td>
+              </tr>
+              <tr>
+                <td><span class="badge badge-muted"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;margin-right:2px;"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg> Forgotten</span></td>
+                <td class="text-ink">Forget request: Old deployment token</td>
+                <td class="text-ink-secondary">3h ago</td>
+                <td><button class="btn btn-secondary">Forgotten</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- How it works -->
+    <div class="space-y-4">
+      <h2 class="section-title">How it works</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+        <div class="card">
+          <div class="flex items-center gap-2">
+            <div style="width:32px;height:32px;border-radius:50%;background:#F6F4EF;display:flex;align-items:center;justify-content:center;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#121214" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            </div>
+            <span class="text-2xs font-semibold text-ink-secondary">01</span>
+          </div>
+          <h3 class="mt-3 text-sm font-semibold text-ink">Ask</h3>
+          <p class="mt-1 text-xs text-ink-secondary leading-relaxed">You ask a question or give an agent task</p>
+        </div>
+        <div class="card">
+          <div class="flex items-center gap-2">
+            <div style="width:32px;height:32px;border-radius:50%;background:#F6F4EF;display:flex;align-items:center;justify-content:center;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#121214" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></svg>
+            </div>
+            <span class="text-2xs font-semibold text-ink-secondary">02</span>
+          </div>
+          <h3 class="mt-3 text-sm font-semibold text-ink">Recall</h3>
+          <p class="mt-1 text-xs text-ink-secondary leading-relaxed">Alexandria recalls relevant memory from your vault</p>
+        </div>
+        <div class="card">
+          <div class="flex items-center gap-2">
+            <div style="width:32px;height:32px;border-radius:50%;background:#F6F4EF;display:flex;align-items:center;justify-content:center;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#121214" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+            </div>
+            <span class="text-2xs font-semibold text-ink-secondary">03</span>
+          </div>
+          <h3 class="mt-3 text-sm font-semibold text-ink">Packet</h3>
+          <p class="mt-1 text-xs text-ink-secondary leading-relaxed">We build an admissible context packet</p>
+        </div>
+        <div class="card">
+          <div class="flex items-center gap-2">
+            <div style="width:32px;height:32px;border-radius:50%;background:#F6F4EF;display:flex;align-items:center;justify-content:center;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#121214" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+            </div>
+            <span class="text-2xs font-semibold text-ink-secondary">04</span>
+          </div>
+          <h3 class="mt-3 text-sm font-semibold text-ink">Proof</h3>
+          <p class="mt-1 text-xs text-ink-secondary leading-relaxed">We show why it was included and from where</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Developer Hooks -->
+    <div class="space-y-4">
+      <h2 class="section-title">Developer hooks — API preview</h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="card">
+          <h3 class="text-sm font-semibold text-ink">Endpoints</h3>
+          <div class="mt-3 space-y-2">
+            <div class="card-subtle flex items-center gap-2">
+              <span class="text-2xs font-bold uppercase tracking-wide text-amber">POST</span>
+              <span class="text-sm font-mono text-ink">/ingest</span>
+            </div>
+            <div class="card-subtle flex items-center gap-2">
+              <span class="text-2xs font-bold uppercase tracking-wide text-amber">POST</span>
+              <span class="text-sm font-mono text-ink">/packet</span>
+            </div>
+            <div class="card-subtle flex items-center gap-2">
+              <span class="text-2xs font-bold uppercase tracking-wide text-amber">GET</span>
+              <span class="text-sm font-mono text-ink">/proof</span>
+            </div>
+            <div class="card-subtle flex items-center gap-2">
+              <span class="text-2xs font-bold uppercase tracking-wide text-amber">POST</span>
+              <span class="text-sm font-mono text-ink">/feedback</span>
+            </div>
+            <div class="card-subtle flex items-center gap-2">
+              <span class="text-2xs font-bold uppercase tracking-wide text-amber">POST</span>
+              <span class="text-sm font-mono text-ink">/forget</span>
+            </div>
+          </div>
+        </div>
+        <div class="md:col-span-2 card">
+          <h3 class="text-sm font-semibold text-ink">Sample Request</h3>
+          <pre class="code-block mt-3">{
+  "objective": "Ship the v2 analytics dashboard",
+  "agent": "claude-3.5-sonnet",
+  "max_kb": 20,
+  "include_sources": true,
+  "policies": ["no_secrets", "verify_before_advising"]
+}</pre>
+          <div class="mt-4 grid grid-cols-3 gap-3">
+            <div class="card-subtle">
+              <p class="text-2xs font-semibold text-ink-secondary uppercase tracking-wide">Response</p>
+              <p class="mt-1 text-sm font-semibold text-ink">18.7 KB</p>
+            </div>
+            <div class="card-subtle">
+              <p class="text-2xs font-semibold text-ink-secondary uppercase tracking-wide">Time</p>
+              <p class="mt-1 text-sm font-semibold text-ink">842 ms</p>
+            </div>
+            <div class="card-subtle">
+              <p class="text-2xs font-semibold text-ink-secondary uppercase tracking-wide">Confidence</p>
+              <p class="mt-1 text-sm font-semibold text-ink">92%</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Access Section -->
+    <div class="space-y-4">
+      <h2 class="section-title">Access</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="card" style="border:2px solid #C98A2E;position:relative;">
+          <div style="position:absolute;top:-12px;left:16px;background:#C98A2E;color:#fff;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;padding:2px 10px;border-radius:9999px;">Recommended</div>
+          <h3 class="text-base font-semibold text-ink">Private Beta</h3>
+          <ul class="mt-3 space-y-2">
+            <li class="flex items-center gap-2 text-sm text-ink-secondary"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4A7C59" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><path d="M20 6 9 17l-5-5"/></svg> Local-first &amp; private</li>
+            <li class="flex items-center gap-2 text-sm text-ink-secondary"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4A7C59" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><path d="M20 6 9 17l-5-5"/></svg> 256-bit encryption at rest</li>
+            <li class="flex items-center gap-2 text-sm text-ink-secondary"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4A7C59" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><path d="M20 6 9 17l-5-5"/></svg> Bring your own infra</li>
+            <li class="flex items-center gap-2 text-sm text-ink-secondary"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4A7C59" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><path d="M20 6 9 17l-5-5"/></svg> Audit logs &amp; access controls</li>
+          </ul>
+          <button class="btn btn-primary mt-5">Request Access</button>
+        </div>
+        <div class="card">
+          <h3 class="text-base font-semibold text-ink">Enterprise — Coming soon</h3>
+          <ul class="mt-3 space-y-2">
+            <li class="flex items-center gap-2 text-sm text-ink-secondary"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#D8D4CC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><path d="M20 6 9 17l-5-5"/></svg> SLA &amp; priority support</li>
+            <li class="flex items-center gap-2 text-sm text-ink-secondary"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#D8D4CC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><path d="M20 6 9 17l-5-5"/></svg> SSO &amp; SCIM</li>
+            <li class="flex items-center gap-2 text-sm text-ink-secondary"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#D8D4CC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><path d="M20 6 9 17l-5-5"/></svg> Custom retention policies</li>
+            <li class="flex items-center gap-2 text-sm text-ink-secondary"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#D8D4CC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><path d="M20 6 9 17l-5-5"/></svg> On-prem / VPC deployment</li>
+          </ul>
+          <button class="btn btn-secondary mt-5">Contact Sales</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ============================================
+     Footer
+     ============================================ -->
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-top">
+      <div>
+        <div class="logo" style="margin-bottom:8px;">
+          <img
+            src="../assets/alexandria/svg/alexandria-wordmark-monochrome.svg"
+            onerror="this.src='../assets/alexandria/png/alexandria-wordmark-monochrome.png'; this.onerror=null;"
+            alt="Alexandria"
+            style="height:28px;width:auto;object-fit:contain;filter:invert(1) brightness(2);"
+          />
+        </div>
+        <p class="footer-tagline">AI memory and context engine with admission control and verifiable proof.</p>
+      </div>
+      <nav class="footer-nav">
+        <a href="#">Product</a>
+        <a href="#">Docs</a>
+        <a href="#">API</a>
+        <a href="#">Security</a>
+        <a href="#">Privacy</a>
+        <a href="#">Contact</a>
+      </nav>
+    </div>
+    <div class="footer-bottom">
+      <p class="footer-copy">© 2024 Alexandria, Inc.</p>
+      <div class="footer-mark">A</div>
+    </div>
+  </div>
+</footer>
+
+<script>
+function setMode(mode) {
+  const simpleBtn = document.getElementById('btn-simple');
+  const advancedBtn = document.getElementById('btn-advanced');
+  const simpleDash = document.getElementById('dashboard-simple');
+  const advancedDash = document.getElementById('dashboard-advanced');
+
+  if (mode === 'simple') {
+    simpleBtn.classList.add('active');
+    advancedBtn.classList.remove('active');
+    simpleDash.style.display = 'block';
+    advancedDash.style.display = 'none';
+  } else {
+    simpleBtn.classList.remove('active');
+    advancedBtn.classList.add('active');
+    simpleDash.style.display = 'none';
+    advancedDash.style.display = 'block';
+  }
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,893 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Alexandria — System Map</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600;8..60,700&display=swap" rel="stylesheet">
+  <style>
+    /* ── Reset & Base ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: 16px; scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+      background: #F6F4EF;
+      color: #121214;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Color Tokens ── */
+    :root {
+      --ink: #121214;
+      --ivory: #F6F4EF;
+      --amber: #C98A2E;
+      --mist: #D8D4CC;
+      --graphite: #2A2A2F;
+      --white: #FFFFFF;
+      --off-white: #FAFAF8;
+      --border-light: #E8E4DC;
+      --text-secondary: #6B6862;
+      --amber-glow: rgba(201, 138, 46, 0.08);
+      --amber-subtle: rgba(201, 138, 46, 0.04);
+    }
+
+    /* ── Hero / Header ── */
+    .hero {
+      background: var(--ink);
+      color: var(--ivory);
+      padding: 3.5rem 2rem 3rem;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero::after {
+      content: '';
+      position: absolute;
+      top: 0; right: 0; bottom: 0; left: 0;
+      background: radial-gradient(ellipse 80% 100% at 90% 50%, rgba(201,138,46,0.07) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .hero-inner {
+      max-width: 1100px;
+      margin: 0 auto;
+      position: relative;
+      z-index: 1;
+    }
+    .hero-wordmark {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-weight: 700;
+      font-size: 3.2rem;
+      letter-spacing: -2px;
+      color: var(--ivory);
+      display: inline-flex;
+      align-items: baseline;
+      position: relative;
+    }
+    .hero-wordmark .letter-i {
+      position: relative;
+      display: inline-block;
+    }
+    .hero-wordmark .fingerprint-tittle {
+      position: absolute;
+      left: 50%;
+      top: -0.25em;
+      transform: translateX(-50%);
+      width: 0.72em;
+      height: 0.72em;
+      pointer-events: none;
+    }
+    .hero-wordmark .fingerprint-tittle svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .hero-tagline {
+      font-size: 1.05rem;
+      color: #B8B4AC;
+      margin-top: 0.6rem;
+      font-weight: 400;
+      max-width: 600px;
+      line-height: 1.5;
+    }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 1.2rem;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 100px;
+      padding: 0.35rem 1rem 0.35rem 0.45rem;
+      font-size: 0.8rem;
+      color: #B8B4AC;
+    }
+    .hero-badge .dot {
+      display: inline-block;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #3BC979;
+      margin-right: 0.2rem;
+    }
+    .hero-badge strong {
+      color: var(--ivory);
+      font-weight: 500;
+    }
+
+    /* ── Last Verified Ribbon ── */
+    .verified-ribbon {
+      background: var(--amber-subtle);
+      border-bottom: 1px solid var(--border-light);
+      padding: 0.6rem 2rem;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      text-align: center;
+    }
+    .verified-ribbon strong {
+      color: var(--ink);
+    }
+    .verified-ribbon .check {
+      color: var(--amber);
+      margin-right: 0.3rem;
+    }
+
+    /* ── Layout ── */
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 2.5rem 2rem 5rem;
+    }
+
+    /* ── Section Headings ── */
+    h2 {
+      font-family: 'Source Serif 4', Georgia, serif;
+      font-weight: 700;
+      font-size: 1.8rem;
+      color: var(--ink);
+      margin: 3rem 0 0.3rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 2px solid var(--border-light);
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+    h2 .section-num {
+      font-family: Inter, sans-serif;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--amber);
+      background: var(--amber-glow);
+      border-radius: 6px;
+      padding: 0.15rem 0.55rem;
+    }
+    h2 .anchor-link {
+      font-family: Inter, sans-serif;
+      font-weight: 400;
+      font-size: 0.7rem;
+      color: var(--mist);
+      text-decoration: none;
+      margin-left: auto;
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+    h2:hover .anchor-link { opacity: 1; }
+
+    h3 {
+      font-family: 'Source Serif 4', Georgia, serif;
+      font-weight: 600;
+      font-size: 1.25rem;
+      color: var(--graphite);
+      margin: 2rem 0 0.6rem;
+    }
+
+    /* ── Body Text ── */
+    p, li {
+      font-size: 0.95rem;
+      color: var(--graphite);
+      line-height: 1.65;
+    }
+    p { margin-bottom: 0.8rem; }
+
+    /* ── Cards ── */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 1rem;
+      margin: 1.2rem 0;
+    }
+    .card {
+      background: var(--white);
+      border: 1px solid var(--border-light);
+      border-radius: 10px;
+      padding: 1.25rem 1.3rem;
+      transition: box-shadow 0.15s, border-color 0.15s;
+    }
+    .card:hover {
+      border-color: var(--mist);
+      box-shadow: 0 2px 12px rgba(0,0,0,0.04);
+    }
+    .card-title {
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--amber);
+      margin-bottom: 0.3rem;
+    }
+    .card h4 {
+      font-family: 'Source Serif 4', Georgia, serif;
+      font-weight: 600;
+      font-size: 1rem;
+      margin-bottom: 0.25rem;
+    }
+    .card p, .card li {
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+    }
+    .card ul {
+      list-style: none;
+      padding: 0;
+      margin: 0.3rem 0 0;
+    }
+    .card li {
+      padding: 0.15rem 0;
+      padding-left: 1.1rem;
+      position: relative;
+    }
+    .card li::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0.55rem;
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: var(--mist);
+    }
+    .card code {
+      font-size: 0.8rem;
+      background: var(--amber-subtle);
+      padding: 0.1rem 0.35rem;
+      border-radius: 4px;
+      color: var(--ink);
+    }
+
+    /* ── Data Flow ── */
+    .flow-diagram {
+      background: var(--white);
+      border: 1px solid var(--border-light);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin: 1.5rem 0;
+      font-family: 'Inter', monospace;
+      font-size: 0.82rem;
+      line-height: 1.8;
+      overflow-x: auto;
+    }
+    .flow-diagram .arrow { color: var(--amber); font-weight: 600; }
+    .flow-diagram .node {
+      display: inline-block;
+      background: var(--ivory);
+      border: 1px solid var(--mist);
+      border-radius: 6px;
+      padding: 0.1rem 0.6rem;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .flow-diagram .node.highlight {
+      background: var(--ink);
+      color: var(--ivory);
+      border-color: var(--ink);
+    }
+
+    /* ── Tables ── */
+    .table-wrap {
+      overflow-x: auto;
+      margin: 1rem 0 1.5rem;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      background: var(--white);
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border-light);
+    }
+    thead {
+      background: var(--ink);
+      color: var(--ivory);
+    }
+    th {
+      font-weight: 600;
+      text-align: left;
+      padding: 0.6rem 0.9rem;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    td {
+      padding: 0.55rem 0.9rem;
+      border-bottom: 1px solid var(--border-light);
+      vertical-align: top;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:nth-child(even) td { background: var(--off-white); }
+    td code {
+      font-size: 0.8rem;
+      background: var(--amber-subtle);
+      padding: 0.08rem 0.3rem;
+      border-radius: 3px;
+    }
+
+    /* ── Code / Command Blocks ── */
+    pre {
+      background: var(--ink);
+      color: #DDDAD4;
+      padding: 1rem 1.2rem;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      overflow-x: auto;
+      line-height: 1.6;
+      margin: 1rem 0 1.2rem;
+    }
+    pre .cmd-sign { color: var(--amber); user-select: none; }
+    pre .comment { color: #888; font-style: italic; }
+    code.inline {
+      font-size: 0.85em;
+      background: var(--amber-subtle);
+      padding: 0.1rem 0.35rem;
+      border-radius: 4px;
+      color: var(--ink);
+    }
+
+    /* ── Tag / Badge ── */
+    .tag {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 0.1rem 0.5rem;
+      border-radius: 4px;
+      margin-right: 0.3rem;
+    }
+    .tag.confirmed { background: #E1F5E8; color: #1A7A3A; }
+    .tag.planned   { background: #FFF1D6; color: #A86A0A; }
+    .tag.deferred  { background: #E8E4DC; color: #6B6862; }
+
+    /* ── Risk List ── */
+    .risk-list { list-style: none; padding: 0; margin: 1rem 0; }
+    .risk-list li {
+      padding: 0.7rem 0 0.7rem 1.4rem;
+      position: relative;
+      border-bottom: 1px solid var(--border-light);
+    }
+    .risk-list li:last-child { border-bottom: none; }
+    .risk-list li::before {
+      content: '⚠';
+      position: absolute;
+      left: 0;
+      color: var(--amber);
+      font-size: 0.9rem;
+    }
+    .risk-list strong { color: var(--ink); }
+    .risk-list .mitigation {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      margin-top: 0.1rem;
+    }
+
+    /* ── Fingerprint Decorative Element ── */
+    .fingerprint-deco {
+      display: flex;
+      justify-content: center;
+      margin: 1.5rem 0;
+      opacity: 0.15;
+    }
+    .fingerprint-deco svg {
+      width: 60px;
+      height: 60px;
+    }
+
+    /* ── Footer ── */
+    .footer {
+      text-align: center;
+      padding: 2.5rem 2rem;
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+      border-top: 1px solid var(--border-light);
+    }
+    .footer .wordmark-small {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-weight: 700;
+      font-size: 1.1rem;
+      letter-spacing: -1px;
+      color: var(--mist);
+      display: block;
+      margin-bottom: 0.4rem;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 700px) {
+      .hero { padding: 2rem 1.2rem 2rem; }
+      .hero-wordmark { font-size: 2rem; }
+      .container { padding: 1.5rem 1.2rem 3rem; }
+      .card-grid { grid-template-columns: 1fr; }
+      h2 { font-size: 1.4rem; }
+      pre { font-size: 0.75rem; padding: 0.8rem 1rem; }
+    }
+    @media print {
+      .hero { background: var(--ink) !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .verified-ribbon, .hero-badge { display: none; }
+      .card:hover { box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ═══════════════════ HERO ═══════════════════ -->
+  <header class="hero">
+    <div class="hero-inner">
+      <div class="hero-wordmark">
+        Alexandr<span class="letter-i">
+          <span class="fingerprint-tittle">
+            <svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <g stroke="#C98A2E" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M40 8 C26 8 16 17 16 31"/>
+                <path d="M48 10 C63 15 72 29 69 45"/>
+                <path d="M25 30 C27 18 39 14 49 19 C60 24 63 35 60 49"/>
+                <path d="M34 35 C36 27 43 24 50 28 C57 32 58 41 55 52"/>
+                <path d="M43 42 C43 36 49 35 51 40 C53 45 48 56 45 64"/>
+                <path d="M19 43 C20 55 26 66 36 73"/>
+                <path d="M67 55 C61 70 50 79 36 82"/>
+                <path d="M30 50 C33 63 43 69 53 67"/>
+              </g>
+            </svg>
+          </span>i</span>a
+      </div>
+      <div class="hero-tagline">
+        Context admission and handoff control layer. Not a coding agent — the briefing layer that specialists trust.
+      </div>
+      <div class="hero-badge">
+        <span class="dot"></span>
+        <strong>v0.1.0</strong> &mdash; Python 3.11 &middot; zero runtime dependencies &middot; <strong>21</strong> tests passing
+      </div>
+    </div>
+  </header>
+
+  <!-- ═══════════════════ VERIFIED RIBBON ═══════════════════ -->
+  <div class="verified-ribbon">
+    <span class="check">✓</span>
+    <strong>Last verified:</strong> 2026-05-25 &mdash;
+    <code>python -m unittest discover -s tests -v</code> (21/21 pass) &middot;
+    <code>python scripts/audit_launcher_secrets.py</code> (ok)
+  </div>
+
+  <!-- ═══════════════════ CONTAINER ═══════════════════ -->
+  <div class="container">
+
+    <!-- ───────────────────── 1. PRODUCT BOUNDARY ───────────────────── -->
+    <h2 id="boundary"><span class="section-num">01</span> Product Boundary<a class="anchor-link" href="#boundary">#</a></h2>
+    <p>
+      Alexandria is the <strong>context admission and handoff control layer</strong> for agent workflows.
+      It curates what a downstream agent sees, explains <em>why</em> that context was admitted, tracks
+      every state transition, and schedules specialist tools&mdash;Codex, OpenCode, Pi, ChatGPT, or
+      local commands&mdash;which own their own coding loops.
+    </p>
+
+    <div class="flow-diagram">
+      <span class="node">memory / source</span>
+      <span class="arrow">→</span>
+      <span class="node">candidates</span>
+      <span class="arrow">→</span>
+      <span class="node highlight">admission</span>
+      <span class="arrow">→</span>
+      <span class="node highlight">briefing</span>
+      <span class="arrow">→</span>
+      <span class="node highlight">route proof</span>
+      <span class="arrow">→</span>
+      <span class="node">handoff / run</span>
+      <span class="arrow">→</span>
+      <span class="node">post-run capture</span>
+      <span class="arrow">→</span>
+      <span class="node">durable memory / checkpoint</span>
+    </div>
+
+    <div class="card-grid">
+      <div class="card">
+        <div class="card-title">Confirmed (v0)</div>
+        <ul>
+          <li>Local daemon on <code>127.0.0.1:8795</code></li>
+          <li>SQLite persistence, 16 tables, schema v4</li>
+          <li>Chat sessions + slash commands</li>
+          <li>Deterministic + OpenAI-compatible providers</li>
+          <li>Packet-grounded @micro / @reviewer turns</li>
+          <li>Read-only Alexandria model tools</li>
+          <li>SSE streaming, audit events, artifacts</li>
+          <li>Session modes (chat / brief / build)</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-title">Planned (v0.1)</div>
+        <ul>
+          <li><code>/new</code>, <code>/clear</code>, <code>/exit</code></li>
+          <li><code>/mode</code> with full gating</li>
+          <li><code>/watch</code>, <code>/stop</code>, <code>/approvals</code></li>
+          <li><code>/context</code>, <code>/copy</code>, <code>/export</code></li>
+          <li><code>/compact</code>, <code>/memory</code>, <code>/review</code></li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-title">Deferred (v0.2+)</div>
+        <ul>
+          <li>Website UI</li>
+          <li>Go / Docker child runner</li>
+          <li>Autonomous ChatGPT send</li>
+          <li>Write/destructive Alexandria tools</li>
+          <li>Pi TUI integration</li>
+          <li>Generic memory browser UX</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- ───────────────────── 2. REPOSITORY LAYOUT ───────────────────── -->
+    <h2 id="layout"><span class="section-num">02</span> Repository Layout<a class="anchor-link" href="#layout">#</a></h2>
+    <p>
+      <strong>13 source files</strong> totaling <strong>5,859 lines</strong> of Python. Zero runtime dependencies&mdash;stdlib only.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Module</th><th>Lines</th><th>Responsibility</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>server.py</code></td><td>2,573</td><td>HTTP daemon, HarnessApp business logic, SSE streaming</td></tr>
+          <tr><td><code>cli.py</code></td><td>1,027</td><td>Argument parser, CLI commands, interactive REPL/TUI</td></tr>
+          <tr><td><code>runner.py</code></td><td>662</td><td>ProcessRegistry, specialist subprocess execution, env isolation</td></tr>
+          <tr><td><code>db.py</code></td><td>529</td><td>SQLite schema (16 tables), migration (v4), CRUD helpers</td></tr>
+          <tr><td><code>micro_provider.py</code></td><td>428</td><td>OpenAI-compatible model provider, deterministic fallback</td></tr>
+          <tr><td><code>client.py</code></td><td>206</td><td>HarnessClient HTTP wrapper for daemon API</td></tr>
+          <tr><td><code>alexandria_client.py</code></td><td>137</td><td>Client for Alexandria core (/packet, /proof, /search)</td></tr>
+          <tr><td><code>briefing.py</code></td><td>107</td><td>Briefing rendering from packet response</td></tr>
+          <tr><td><code>config.py</code></td><td>83</td><td>HarnessPaths, env-based configuration</td></tr>
+          <tr><td><code>http.py</code></td><td>63</td><td>HTTP helpers, HttpError</td></tr>
+          <tr><td><code>util.py</code></td><td>36</td><td>JSON/date utilities</td></tr>
+          <tr><td><code>__init__.py</code></td><td>3</td><td>Package marker, version</td></tr>
+          <tr><td><code>__main__.py</code></td><td>5</td><td>Entry: from .cli import main</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Apps &amp; Tooling</h3>
+    <div class="card-grid">
+      <div class="card">
+        <div class="card-title">CLI</div>
+        <h4>apps/cli/alexandria.py</h4>
+        <p>3-line thin wrapper. Entry point for the command-line harness.</p>
+      </div>
+      <div class="card">
+        <div class="card-title">Daemon</div>
+        <h4>apps/daemon/server.py</h4>
+        <p>3-line thin wrapper. Launches the HTTP daemon via <code>alexandria_harness.server:main</code>.</p>
+      </div>
+      <div class="card">
+        <div class="card-title">TUI</div>
+        <h4>apps/tui/</h4>
+        <p>Node.js terminal UI using <code>@earendil-works/pi-tui</code> + <code>chalk</code>. Full-screen layout with command palette, @-mentions, streaming, tool traces.</p>
+      </div>
+      <div class="card">
+        <div class="card-title">Contracts</div>
+        <h4>contracts/</h4>
+        <p>5 JSON Schemas (draft v1): chat.view, command, briefing.assessment, feedback.request, event. Matching examples.</p>
+      </div>
+      <div class="card">
+        <div class="card-title">Tests</div>
+        <h4>tests/</h4>
+        <p>21 integration tests across 2 files. Covers API flow, CLI, providers, approvals, env isolation, contracts.</p>
+      </div>
+      <div class="card">
+        <div class="card-title">Scripts</div>
+        <h4>scripts/</h4>
+        <p><code>audit_launcher_secrets.py</code> &mdash; scans for hardcoded secrets.<br>
+        <code>smoke_minimum_flow.py</code> &mdash; end-to-end smoke test.</p>
+      </div>
+    </div>
+
+    <!-- ───────────────────── 3. ARCHITECTURE ───────────────────── -->
+    <h2 id="architecture"><span class="section-num">03</span> Architecture &amp; Data Flow<a class="anchor-link" href="#architecture">#</a></h2>
+
+    <div class="flow-diagram">
+      <span class="node highlight">User</span><br>
+      &nbsp;&nbsp;│&nbsp;<span style="color:#888">CLI / TUI</span><br>
+      &nbsp;&nbsp;▼<br>
+      <span class="node">cli.py</span>
+      <span class="arrow">──HTTP──▶</span>
+      <span class="node highlight">server.py</span><br>
+      &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─▶ <span class="node">db.py</span> &nbsp;<span style="color:#888">(SQLite persistence)</span><br>
+      &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─▶ <span class="node">alexandria_client.py</span>
+      <span class="arrow">──HTTP──▶</span><span style="color:#888"> Alexandria Core</span><br>
+      &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─▶ <span class="node">micro_provider.py</span>
+      <span class="arrow">──HTTP──▶</span><span style="color:#888"> OpenAI endpoint</span><br>
+      &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─▶ <span class="node">briefing.py</span>
+      <span class="arrow">→</span><span style="color:#888"> briefing markdown</span><br>
+      &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└─▶ <span class="node">runner.py</span>
+      <span class="arrow">→</span><span style="color:#888"> child process</span>
+    </div>
+
+    <h3>SQLite Schema (16 tables, v4)</h3>
+    <div class="card-grid">
+      <div class="card">
+        <div class="card-title">Core</div>
+        <ul>
+          <li><code>workspaces</code> &mdash; named roots</li>
+          <li><code>integrations</code> &mdash; provider/specialist configs</li>
+          <li><code>chats</code> &mdash; sessions with <code>session_mode</code></li>
+          <li><code>chat_messages</code> &mdash; user/assistant/tool</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-title">Handoffs &amp; Runs</div>
+        <ul>
+          <li><code>briefings</code> &mdash; compiled /packet results</li>
+          <li><code>handoffs</code> &mdash; link briefings → runs</li>
+          <li><code>runs</code> &mdash; 22 columns, full lifecycle</li>
+          <li><code>chatgpt_handoffs</code> &mdash; ChatGPT artifacts</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-title">Events &amp; Audit</div>
+        <ul>
+          <li><code>events</code> &mdash; SSE event stream</li>
+          <li><code>tool_calls</code> &mdash; model tool call records</li>
+          <li><code>audit_events</code> &mdash; audit trail</li>
+          <li><code>feedback_events</code> &mdash; quality feedback</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-title">Safety</div>
+        <ul>
+          <li><code>approvals</code> &mdash; approval-gated launches</li>
+          <li><code>artifacts</code> &mdash; run output artifacts</li>
+          <li><code>audience_grants</code> &mdash; capability grants</li>
+          <li><code>schema_migrations</code> &mdash; migration tracking</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- ───────────────────── 4. CONFIGURATION ───────────────────── -->
+    <h2 id="config"><span class="section-num">04</span> Configuration<a class="anchor-link" href="#config">#</a></h2>
+
+    <div class="card-grid">
+      <div class="card">
+        <div class="card-title">Environment</div>
+        <table>
+          <tr><td><code>ALEXANDRIA_ROOT</code></td><td>project root</td></tr>
+          <tr><td><code>ALEXANDRIA_HARNESS_DATA</code></td><td><code>{root}/data</code></td></tr>
+          <tr><td><code>ALEXANDRIA_DAEMON_HOST</code></td><td><code>127.0.0.1</code></td></tr>
+          <tr><td><code>ALEXANDRIA_DAEMON_PORT</code></td><td><code>8795</code></td></tr>
+          <tr><td><code>ALEXANDRIA_CORE_URL</code></td><td><code>http://127.0.0.1:8767</code></td></tr>
+          <tr><td><code>ALEXANDRIA_MICRO_API_KEY</code></td><td>provider API key</td></tr>
+        </table>
+      </div>
+      <div class="card">
+        <div class="card-title">data/config.json</div>
+        <pre style="margin:0;background:var(--off-white);color:var(--ink);font-size:0.78rem;padding:0.8rem;">{
+  "active_chat_id": "chat_001",
+  "default_workspace_id": "workspace_default",
+  "default_micro_integration_id": "micro_default",
+  "default_specialist_integration_id": "local_command",
+  "core_base_url": "http://127.0.0.1:8767"
+}</pre>
+      </div>
+    </div>
+
+    <!-- ───────────────────── 5. API SURFACE ───────────────────── -->
+    <h2 id="api"><span class="section-num">05</span> API Surface<a class="anchor-link" href="#api">#</a></h2>
+
+    <h3>Daemon HTTP Endpoints (40+)</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Method</th><th>Endpoint</th><th>Purpose</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>GET</code></td><td><code>/health</code></td><td>Daemon + core health</td></tr>
+          <tr><td><code>POST</code></td><td><code>/bootstrap</code></td><td>Full initial state</td></tr>
+          <tr><td><code>POST</code></td><td><code>/chats</code></td><td>Create chat</td></tr>
+          <tr><td><code>POST</code></td><td><code>/chats/{id}/messages</code></td><td>Post message</td></tr>
+          <tr><td><code>GET</code></td><td><code>/chats/{id}/messages/stream</code></td><td>SSE stream</td></tr>
+          <tr><td><code>POST</code></td><td><code>/briefings</code></td><td>Compile briefing</td></tr>
+          <tr><td><code>POST</code></td><td><code>/handoffs</code></td><td>Create handoff</td></tr>
+          <tr><td><code>POST</code></td><td><code>/handoffs/{id}/schedule</code></td><td>Schedule → run</td></tr>
+          <tr><td><code>POST</code></td><td><code>/runs/{id}/stop</code></td><td>Stop running run</td></tr>
+          <tr><td><code>GET</code></td><td><code>/runs/{id}/events</code></td><td>Run event stream</td></tr>
+          <tr><td><code>POST</code></td><td><code>/approvals</code></td><td>List / approve</td></tr>
+          <tr><td><code>POST</code></td><td><code>/doctor</code></td><td>Integration diagnostics</td></tr>
+          <tr><td><code>POST</code></td><td><code>/backup</code></td><td>Backup harness state</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>CLI Slash Commands</h3>
+    <pre><span class="cmd-sign">/</span>brief &lt;task&gt;
+<span class="cmd-sign">/</span>handoff &lt;target&gt; &lt;task&gt;
+<span class="cmd-sign">/</span>handoff chatgpt &lt;task&gt;
+<span class="cmd-sign">/</span>schedule &lt;handoff_id&gt;
+<span class="cmd-sign">/</span>runs
+<span class="cmd-sign">/</span>status
+<span class="cmd-sign">/</span>proof [route_id]
+<span class="cmd-sign">/</span>approve [approval_id]
+<span class="cmd-sign">/</span>tools
+<span class="cmd-sign">/</span>agent @micro|@specialist|@reviewer
+<span class="cmd-sign">/</span>workspace &lt;workspace_id&gt;
+<span class="cmd-sign">/</span>q  <span class="comment"># quit</span></pre>
+
+    <!-- ───────────────────── 6. SESSION MODES ───────────────────── -->
+    <h2 id="modes"><span class="section-num">06</span> Session Modes<a class="anchor-link" href="#modes">#</a></h2>
+    <p>
+      Three modes gate what a session can initiate. Default is <strong>chat</strong>&mdash;a simple question
+      should never spin up a specialist harness.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Mode</th><th>Allowed</th><th>Blocked</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>chat</code> <span style="color:var(--mist);font-size:0.8rem;">(default)</span></td>
+            <td>@micro conversation, /brief, /proof, /status, read-only tools</td>
+            <td>@specialist, /handoff local, /schedule, /approve</td>
+          </tr>
+          <tr>
+            <td><code>brief</code></td>
+            <td>Everything in chat + /handoff chatgpt, /export, /doctor</td>
+            <td>@specialist, /handoff local, /schedule, /fullaccess</td>
+          </tr>
+          <tr>
+            <td><code>build</code></td>
+            <td>Everything — handoffs, scheduling, approvals, specialist runs</td>
+            <td>Nothing</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- ───────────────────── 7. PROVIDERS ───────────────────── -->
+    <h2 id="providers"><span class="section-num">07</span> Model Providers<a class="anchor-link" href="#providers">#</a></h2>
+    <div class="card-grid">
+      <div class="card">
+        <div class="card-title">Micro / Reviewer</div>
+        <ul>
+          <li><strong>deterministic</strong> &mdash; local fallback, no real model</li>
+          <li><strong>openai-compatible</strong> &mdash; Chat Completions or Responses API</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-title">Specialist</div>
+        <ul>
+          <li><code>codex-go</code>, <code>opencode_go</code></li>
+          <li><code>pi</code>, <code>codex</code></li>
+          <li><code>local-command</code></li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-title">Read-Only Model Tools</div>
+        <ul>
+          <li><code>alexandria_status</code></li>
+          <li><code>alexandria_search_memories</code></li>
+          <li><code>alexandria_list_memories</code></li>
+          <li><code>alexandria_pick_memories</code></li>
+          <li><code>alexandria_get_proof</code></li>
+        </ul>
+        <p style="margin-top:0.5rem;font-size:0.8rem;color:var(--text-secondary);">
+          Write/destructive tools are deliberately not exposed.
+        </p>
+      </div>
+    </div>
+
+    <!-- ───────────────────── 8. SPECIALIST EXECUTION ───────────────────── -->
+    <h2 id="specialists"><span class="section-num">08</span> Specialist Execution<a class="anchor-link" href="#specialists">#</a></h2>
+    <div class="flow-diagram">
+      <span class="node">handoff</span>
+      <span class="arrow">→</span>
+      <span class="node">approval check</span>
+      <span class="arrow">→</span>
+      <span class="node">ProcessSpec</span>
+      <span class="arrow">→</span>
+      <span class="node">subprocess</span>
+      <span class="arrow">→</span>
+      <span class="node">stdout/stderr</span>
+      <span class="arrow">→</span>
+      <span class="node">events/artifacts</span>
+      <span class="arrow">→</span>
+      <span class="node highlight">done</span>
+    </div>
+    <div class="card-grid">
+      <div class="card">
+        <div class="card-title">Approval Gating</div>
+        <p><code>--approval-required</code> on integration forces <code>approval.requested</code> before launch. Budget via <code>weekly_budget</code> + <code>runs_this_week</code> counter.</p>
+      </div>
+      <div class="card">
+        <div class="card-title">Env Isolation</div>
+        <p>Child processes get a minimal allowlist: <code>PATH</code>, <code>SystemRoot</code>, <code>TEMP</code>, <code>TMP</code>, <code>COMSPEC</code>, <code>PATHEXT</code>, <code>WINDIR</code>. Secrets resolved at launch.</p>
+      </div>
+      <div class="card">
+        <div class="card-title">Run Recovery</div>
+        <p>On daemon start, interrupted <code>running</code> runs are marked <code>failed</code> with event emission.</p>
+      </div>
+    </div>
+
+    <!-- ───────────────────── 9. VERIFICATION ───────────────────── -->
+    <h2 id="verify"><span class="section-num">09</span> Verification<a class="anchor-link" href="#verify">#</a></h2>
+    <pre><span class="cmd-sign">$</span> python -m unittest discover -s tests -v
+<span style="color:#3BC979">OK (21 tests)</span>
+
+<span class="cmd-sign">$</span> python scripts/audit_launcher_secrets.py
+<span style="color:#3BC979">launcher secret audit: ok</span>
+
+<span class="cmd-sign">$</span> python scripts/smoke_minimum_flow.py
+<span style="color:#3BC979">E2E smoke test: ok</span>
+
+<span class="cmd-sign">$</span> python -m alexandria_harness status
+<span style="color:#3BC979">daemon running, core ok</span></pre>
+
+    <!-- ───────────────────── 10. OPEN RISKS ───────────────────── -->
+    <h2 id="risks"><span class="section-num">10</span> Open Risks<a class="anchor-link" href="#risks">#</a></h2>
+    <ul class="risk-list">
+      <li>
+        <strong>No zero-dependency test for real OpenAI-compatible flow in CI</strong>
+        <span class="mitigation">Smoke test with fake HTTP server covers API shape; manual real-model test per release</span>
+      </li>
+      <li>
+        <strong>SQLite WAL mode can grow unbounded</strong>
+        <span class="mitigation">Document <code>PRAGMA wal_checkpoint(TRUNCATE)</code> maintenance</span>
+      </li>
+      <li>
+        <strong>No authentication on daemon</strong>
+        <span class="mitigation">Binds only to 127.0.0.1; future: optional token auth</span>
+      </li>
+      <li>
+        <strong>No child process resource limits</strong>
+        <span class="mitigation">Future: timeout/cgroup/resource limits in ProcessSpec</span>
+      </li>
+      <li>
+        <strong><code>deterministic_reply</code> is default micro provider</strong>
+        <span class="mitigation">Documented as test fallback; setup wizard should configure real provider</span>
+      </li>
+    </ul>
+
+    <!-- ───────────────────── FINGERPRINT DECORATION ───────────────────── -->
+    <div class="fingerprint-deco">
+      <svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <g stroke="#C98A2E" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" opacity="0.6">
+          <path d="M40 8 C26 8 16 17 16 31"/>
+          <path d="M48 10 C63 15 72 29 69 45"/>
+          <path d="M25 30 C27 18 39 14 49 19 C60 24 63 35 60 49"/>
+          <path d="M34 35 C36 27 43 24 50 28 C57 32 58 41 55 52"/>
+          <path d="M43 42 C43 36 49 35 51 40 C53 45 48 56 45 64"/>
+          <path d="M19 43 C20 55 26 66 36 73"/>
+          <path d="M67 55 C61 70 50 79 36 82"/>
+          <path d="M30 50 C33 63 43 69 53 67"/>
+        </g>
+      </svg>
+    </div>
+
+  </div>
+
+  <!-- ═══════════════════ FOOTER ═══════════════════ -->
+  <footer class="footer">
+    <span class="wordmark-small">Alexandria</span>
+    <p style="margin:0;">Context admission and handoff control layer &mdash; v0.1.0</p>
+    <p style="margin:0.3rem 0 0;font-size:0.75rem;">
+      Ink Black · Warm Ivory · Fingerprint Amber &nbsp;|&nbsp;
+      Georgia wordmark · Inter UI · Source Serif 4 editorial
+    </p>
+  </footer>
+
+</body>
+</html>

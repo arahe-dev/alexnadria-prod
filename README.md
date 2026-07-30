@@ -2,6 +2,13 @@
 
 Local CLI-first harness for Alexandria context admission.
 
+## Documentation
+
+- [System map](docs/system-map.md) - architecture, boundaries, APIs, configuration, and verification
+- [Browsable system map](docs/wiki.html) - standalone HTML version of the system map
+- [Implementation specification](IMPLEMENTATION_SPEC.md) - v0 scope and stack decisions
+- [Pre-frontend production plan](PRE_FRONTEND_PRODUCTION_PLAN.md) - production-hardening roadmap
+
 This repository implements the plan-v2 CLI MVP spine:
 
 - local daemon on `127.0.0.1:8795`

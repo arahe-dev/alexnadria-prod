@@ -765,6 +765,27 @@ def make_handler(bridge: AlexandriaMcpBridge, auth: AuthConfig) -> type[BaseHTTP
                 except Exception as exc:
                     self._write_json(503, {"ok": False, "error": type(exc).__name__, "message": str(exc)})
                 return
+            # OAuth discovery endpoints for ChatGPT MCP connector
+            if path.startswith("/.well-known/oauth-protected-resource"):
+                self._write_json(200, {
+                    "resource": f"https://localhost:{bridge.client.base_url.split(':')[-1].split('/')[0]}/mcp",
+                    "authorization_servers": [],
+                    "bearer_methods_supported": ["header"],
+                    "scopes_supported": ["mcp:read", "mcp:write"]
+                })
+                return
+            if path.startswith("/.well-known/oauth-authorization-server") or path.startswith("/.well-known/openid-configuration"):
+                # Return minimal OAuth server metadata - points back to ourselves
+                self._write_json(200, {
+                    "issuer": "https://localhost",
+                    "authorization_endpoint": "https://localhost/authorize",
+                    "token_endpoint": "https://localhost/token",
+                    "response_types_supported": ["token"],
+                    "grant_types_supported": ["implicit"],
+                    "token_endpoint_auth_methods_supported": ["none"],
+                    "scopes_supported": ["mcp:read", "mcp:write"]
+                })
+                return
             if self._is_mcp_path(path):
                 self._write_json(405, {"error": "method_not_allowed", "message": "POST JSON-RPC to this MCP endpoint."})
                 return
